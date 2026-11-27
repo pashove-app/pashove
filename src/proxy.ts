@@ -101,6 +101,13 @@ export async function proxy(request: NextRequest) {
 
   const branded = resolvedSlug ? { slug: resolvedSlug } : null;
 
+  // Sur le domaine plateforme, ces deux fichiers n'ont pas de sens à la racine :
+  // seules les boutiques marquées les servent. On laisse Next répondre 404 au
+  // lieu de rediriger vers une langue.
+  if (!branded && BRANDED_PWA_ASSET.has(pathname)) {
+    return NextResponse.next();
+  }
+
   if (branded) {
     const prefix = pathname.split("/")[1] ?? "";
 
