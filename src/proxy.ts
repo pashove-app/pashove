@@ -102,9 +102,16 @@ export async function proxy(request: NextRequest) {
   const branded = resolvedSlug ? { slug: resolvedSlug } : null;
 
   // Sur le domaine plateforme, ces deux fichiers n'ont pas de sens à la racine :
-  // seules les boutiques marquées les servent. On laisse Next répondre 404 au
-  // lieu de rediriger vers une langue.
+  // seules les boutiques marquées les servent. `/sw.js` reste le service worker
+  // de l'espace livreur ; `/manifest.webmanifest` n'existe pas et doit 404 au
+  // lieu d'être capté par la route `[locale]`.
   if (!branded && BRANDED_PWA_ASSET.has(pathname)) {
+    if (pathname === "/manifest.webmanifest") {
+      return new NextResponse("Introuvable.", {
+        status: 404,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
     return NextResponse.next();
   }
 
