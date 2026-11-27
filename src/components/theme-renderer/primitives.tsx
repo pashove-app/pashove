@@ -36,6 +36,7 @@ export function SmartImage({
   radius,
   className,
   style,
+  priority = false,
 }: {
   src: string | null | undefined;
   alt: string;
@@ -44,6 +45,8 @@ export function SmartImage({
   radius?: number;
   className?: string;
   style?: CSSProperties;
+  /** Image au-dessus de la ligne de flottaison : chargement immédiat. */
+  priority?: boolean;
 }) {
   const aspect =
     ratio === "1:1"
@@ -80,7 +83,8 @@ export function SmartImage({
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       className={cn("w-full", className)}
       style={{
         aspectRatio: aspect,

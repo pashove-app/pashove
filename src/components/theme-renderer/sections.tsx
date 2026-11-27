@@ -945,6 +945,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
                 ratio="auto"
                 fit="cover"
                 radius={0}
+                priority
                 style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 0 }}
               />
             </div>
