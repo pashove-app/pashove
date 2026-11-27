@@ -239,5 +239,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|.*\\.[^/]+$).*)"],
+  // Les deux fichiers PWA sont ajoutés explicitement : le matcher général
+  // ignore tout ce qui ressemble à un fichier (`.webmanifest`, `.js`), or ce
+  // sont justement les URL que Chrome demande sur un domaine marqué.
+  matcher: [
+    "/((?!api|_next|.*\\.[^/]+$).*)",
+    "/manifest.webmanifest",
+    "/sw.js",
+  ],
 };

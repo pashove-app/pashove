@@ -910,6 +910,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
       const second = bool(section, "showSecondImage", true)
         ? text(section, "imageUrl2", context)
         : "";
+      const showSecond = !mobile && Boolean(second);
       const position = text(section, "contentPosition", context, "left");
       const ink = text(section, "textColor", context) || "#FFFFFF";
       const overlay = Math.min(80, Math.max(0, num(section, "overlayOpacity", 32))) / 100;
@@ -933,7 +934,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
               position: "absolute",
               inset: 0,
               display: "grid",
-              gridTemplateColumns: mobile || !second ? "1fr" : "1fr 1fr",
+              gridTemplateColumns: showSecond ? "1fr 1fr" : "1fr",
               gap: 6,
             }}
           >
@@ -944,10 +945,10 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
                 ratio="auto"
                 fit="cover"
                 radius={0}
-                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 0 }}
               />
             </div>
-            {second ? (
+            {showSecond ? (
               <div style={{ position: "relative", minHeight: 0 }}>
                 <SmartImage
                   src={second}
@@ -955,7 +956,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
                   ratio="auto"
                   fit="cover"
                   radius={0}
-                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 0 }}
                 />
               </div>
             ) : null}
@@ -965,7 +966,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
             style={{
               position: "absolute",
               inset: 0,
-              background: `linear-gradient(90deg, rgb(0 0 0 / ${0.28 + overlay}) 0%, rgb(0 0 0 / ${overlay * 0.6}) 52%, rgb(0 0 0 / ${overlay * 0.25}) 100%)`,
+              background: `linear-gradient(90deg, rgb(0 0 0 / ${0.34 + overlay}) 0%, rgb(0 0 0 / ${overlay * 0.7}) 46%, rgb(0 0 0 / ${overlay * 0.18}) 100%)`,
             }}
           />
 
@@ -981,7 +982,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
               textAlign: position as CSSProperties["textAlign"],
             }}
           >
-            <div style={{ maxWidth: 640, display: "flex", flexDirection: "column", alignItems: justify }}>
+            <div style={{ maxWidth: 620, display: "flex", flexDirection: "column", alignItems: justify }}>
               {text(section, "eyebrow", context) ? (
                 <p style={{ margin: "0 0 0.6rem", fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.18em", opacity: 0.85 }}>
                   {text(section, "eyebrow", context)}
@@ -991,16 +992,17 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
                 style={{
                   margin: 0,
                   fontFamily: "var(--s-heading-font, inherit)",
-                  fontSize: "clamp(2rem, 4.6cqw, var(--s-heading-size, 3.5rem))",
+                  fontSize: "clamp(2rem, 4.4cqw, min(var(--s-heading-size, 3.5rem), 3.4rem))",
                   lineHeight: 1.04,
                   fontWeight: 700,
                   letterSpacing: "-0.035em",
+                  textShadow: "0 2px 24px rgb(0 0 0 / 0.35)",
                 }}
               >
                 {text(section, "heading", context, context.storeName)}
               </h1>
               {text(section, "subheading", context) ? (
-                <p style={{ margin: "0.9rem 0 0", maxWidth: 520, fontSize: "0.95rem", lineHeight: 1.6, opacity: 0.9 }}>
+                <p style={{ margin: "0.9rem 0 0", maxWidth: 480, fontSize: "0.95rem", lineHeight: 1.6, opacity: 0.92, textShadow: "0 1px 12px rgb(0 0 0 / 0.35)" }}>
                   {text(section, "subheading", context)}
                 </p>
               ) : null}

@@ -87,6 +87,11 @@ const IMAGE_CATALOG = "/home/hero-catalog.jpg";
 const IMAGE_CLIENT = "/home/hero-client.jpg";
 const IMAGE_DELIVERY = "/home/hero-delivery.jpg";
 
+/** Visuels éditoriaux embarqués du thème Pashove Horizon. */
+const HORIZON_HERO = "/home/horizon-hero.jpg";
+const HORIZON_EDITORIAL = "/home/horizon-editorial.jpg";
+const HORIZON_LIFESTYLE = "/home/horizon-lifestyle.jpg";
+
 function palette(
   id: string,
   name: string,
@@ -594,7 +599,7 @@ const PRESET_THEMES: Record<ThemePresetId, PresetTheme> = {
     }),
     headingFont: "inter",
     bodyFont: "inter",
-    image: PLACEHOLDER_IMAGES.hero,
+    image: HORIZON_HERO,
     heading: "La sélection du moment",
     subheading:
       "Des objets choisis avec soin, des prix justes et une livraison suivie partout en Afrique de l’Ouest.",
@@ -602,7 +607,7 @@ const PRESET_THEMES: Record<ThemePresetId, PresetTheme> = {
     introHeading: "Pensé pour la vraie vie",
     introText:
       "Chaque produit est vérifié avant d’entrer dans la boutique. On privilégie les matières qui durent, les coupes qui se portent et les détails qui comptent.",
-    announce: "Livraison offerte dès 50 000 FCFA · Paiement Mobile Money",
+    announce: "Livraison offerte dès 50 000 FCFA · Mobile Money",
     stylePreset: "minimal",
   },
   dawn: {
@@ -810,8 +815,8 @@ function horizonHomeSections(
 ): ThemeSectionInstance[] {
   return [
     section("hero", {
-      imageUrl: options?.image ?? PLACEHOLDER_IMAGES.hero,
-      imageUrl2: PLACEHOLDER_IMAGES.lifestyle,
+      imageUrl: options?.image ?? HORIZON_HERO,
+      imageUrl2: HORIZON_EDITORIAL,
       showSecondImage: true,
       imageAlt: "Sélection de la boutique",
       eyebrow: "Nouvelle collection",
@@ -858,7 +863,7 @@ function horizonHomeSections(
       paddingBottom: 72,
     }),
     section("image-with-text", {
-      imageUrl: PLACEHOLDER_IMAGES.lifestyle,
+      imageUrl: HORIZON_LIFESTYLE,
       imageAlt: "L’esprit de la boutique",
       mediaPosition: "right",
       heading: options?.introHeading ?? "Pensé pour la vraie vie",
@@ -1044,7 +1049,7 @@ export function createThemeDocument(presetId: ThemePresetId = "horizon"): ThemeD
         ...header[0].settings,
         backgroundColor: preset.palette.buttonBg,
         textColor: preset.palette.buttonText,
-        bodySize: 12,
+        bodySize: 11,
       },
     };
   }
