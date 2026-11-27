@@ -42,6 +42,10 @@ export type Store = {
   delivery_countries: string[];
   /** Option « acheter comme cadeau » proposée au checkout. */
   gift_enabled: boolean;
+  /** Bulle de messagerie affichée sur la vitrine. */
+  chat_enabled: boolean;
+  /** Boutique installable comme application mobile (PWA). */
+  pwa_enabled: boolean;
   /** Clé R2 de l'image, lue par jointure — l'URL publique s'en déduit. */
   logo: { object_key: string } | null;
   banner: { object_key: string } | null;
@@ -53,6 +57,7 @@ const COLUMNS = [
   "description, hero_title, hero_subtitle, contact_email, contact_phone",
   "address, latitude, longitude",
   "logo_media_id, banner_media_id, shipping_flat_amount, cod_enabled, gift_enabled",
+  "chat_enabled, pwa_enabled",
   "fee_charge_mode, delivery_mode, delivery_countries",
   "logo:media_assets!logo_media_id(object_key)",
   "banner:media_assets!banner_media_id(object_key)",
@@ -97,7 +102,8 @@ export async function listStoreMemberships(): Promise<StoreMembership[]> {
     const legacy = COLUMNS.replace(", address, latitude, longitude", "")
       .replace(", fee_charge_mode", "")
       .replace(", delivery_mode", "")
-      .replace(", delivery_countries", "");
+      .replace(", delivery_countries", "")
+      .replace(", chat_enabled, pwa_enabled", "");
     const fallback = await query(legacy);
     data = fallback.data;
   }
@@ -127,6 +133,8 @@ export async function listStoreMemberships(): Promise<StoreMembership[]> {
         delivery_countries: Array.isArray(row.store.delivery_countries)
           ? row.store.delivery_countries
           : [row.store.country],
+        chat_enabled: row.store.chat_enabled !== false,
+        pwa_enabled: row.store.pwa_enabled === true,
       },
     }))
     .sort((left, right) =>

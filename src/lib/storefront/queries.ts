@@ -20,6 +20,8 @@ export type PublicStore = {
   cod_enabled: boolean;
   gift_enabled: boolean;
   delivery_mode: "self" | "pashove";
+  chat_enabled: boolean;
+  pwa_enabled: boolean;
 };
 
 export type StorefrontStatus = "active" | "suspended" | "missing";
@@ -30,6 +32,7 @@ const COLUMNS = [
   "banner:media_assets!banner_media_id(object_key)",
   "contact_email, contact_phone, country, currency, category",
   "shipping_flat_amount, cod_enabled, gift_enabled, delivery_mode",
+  "chat_enabled, pwa_enabled",
 ].join(", ");
 
 /** Normalise un segment d'URL avant de le comparer : les slugs sont minuscules. */
@@ -61,11 +64,17 @@ async function readStore(slug: string): Promise<PublicStore | null> {
 
   let data = primary.data;
 
-  // Déploiement avant la migration : on relit sans `delivery_mode`.
+  // Déploiement avant la migration : on relit sans les colonnes les plus
+  // récentes plutôt que de rendre la vitrine introuvable.
   if (primary.error) {
     const legacy = await supabase
       .from("stores")
-      .select(COLUMNS.replace(", delivery_mode", ""))
+      .select(
+        COLUMNS.replace(", chat_enabled, pwa_enabled", "").replace(
+          ", delivery_mode",
+          "",
+        ),
+      )
       .eq("slug", normalize(slug))
       .maybeSingle();
     data = legacy.data;
@@ -79,6 +88,8 @@ async function readStore(slug: string): Promise<PublicStore | null> {
       (data as { delivery_mode?: unknown }).delivery_mode === "pashove"
         ? "pashove"
         : "self",
+    chat_enabled: (data as { chat_enabled?: unknown }).chat_enabled !== false,
+    pwa_enabled: (data as { pwa_enabled?: unknown }).pwa_enabled === true,
   };
 }
 

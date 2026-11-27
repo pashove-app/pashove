@@ -19,8 +19,8 @@ export function ThemeLibrary({
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const [name, setName] = useState(`${storeName} · Pashove Dawn`);
-  const [preset, setPreset] = useState<ThemePresetId>("dawn");
+  const [name, setName] = useState(`${storeName} · Pashove Horizon`);
+  const [preset, setPreset] = useState<ThemePresetId>("horizon");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

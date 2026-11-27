@@ -23,6 +23,7 @@ import { getCheckoutOptions } from "@/lib/payments/queries";
 import { formatMinor } from "@/lib/fx/currency";
 import { convertMinor } from "@/lib/fx/rates";
 import { SasPayError } from "@/lib/payments/saspay/client";
+import { saspayFailure, type SasPayFailureCode } from "@/lib/payments/saspay/messages";
 import { afterDeliveryPush } from "@/lib/pwa/after-push";
 import { classifyHost, normalizeHost } from "@/lib/domains/hosts";
 import { resolveCustomDomain } from "@/lib/domains/lookup";
@@ -88,6 +89,33 @@ function errorKey(error: { message?: string }): string {
   if (message.includes("payment_")) return "checkoutPaymentFailed";
 
   return "checkoutGeneric";
+}
+
+/** Message affiché au client selon le refus réel de la passerelle. */
+function checkoutFailureKey(code: SasPayFailureCode | null): string {
+  switch (code) {
+    case "operator_refused":
+      return "checkoutPaymentOperatorRefused";
+    case "network_unavailable":
+      return "checkoutPaymentNetworkUnavailable";
+    case "insufficient_funds":
+      return "checkoutPaymentInsufficientFunds";
+    case "invalid_phone":
+      return "checkoutPaymentPhoneInvalid";
+    case "otp_required":
+      return "checkoutPaymentOtpRequired";
+    case "otp_invalid":
+      return "checkoutPaymentOtpInvalid";
+    case "conflict":
+      return "checkoutPaymentInProgress";
+    case "timeout":
+    case "unreachable":
+      return "checkoutPaymentUnreachable";
+    case "currency":
+      return "checkoutPaymentCurrency";
+    default:
+      return "checkoutPaymentFailed";
+  }
 }
 
 /** Crée la commande COD, décrémente le stock, poste le ledger et vide le panier. */
@@ -548,12 +576,34 @@ export async function placeOrderAction(
 
       orderData = data;
     } catch (paymentError) {
+      let failureCode: SasPayFailureCode | null = null;
+      let failureDetail = "";
+
       if (paymentError instanceof SasPayError) {
+        const failure = saspayFailure(paymentError);
+        failureCode = failure.code;
+        failureDetail = failure.detail;
+
         console.error("[saspay] create payment failed", {
-          code: paymentError.code,
-          status: paymentError.status,
+          code: failure.code,
+          http: paymentError.status,
+          transaction: paymentError.transactionId,
           message: paymentError.message,
         });
+
+        // La raison du refus reste attachée au paiement : l'assistance et la
+        // console d'administration peuvent la lire sans rouvrir SasPay.
+        const { error: traceError } = await payments
+          .from("payments")
+          .update({
+            failure_code: failure.code,
+            failure_message: failureDetail || failure.message,
+          })
+          .eq("order_id", online.orderId);
+
+        if (traceError) {
+          console.error("[checkout] failure trace failed", traceError.message);
+        }
       }
 
       // La commande a déjà consommé le stock et converti le panier : on
@@ -575,7 +625,14 @@ export async function placeOrderAction(
         }
       }
 
-      return { status: "error", messageKey: "checkoutPaymentFailed" };
+      return {
+        status: "error",
+        messageKey: checkoutFailureKey(failureCode),
+        messageVars: {
+          method: option.label,
+          reason: failureDetail.slice(0, 180),
+        },
+      };
     }
   }
 

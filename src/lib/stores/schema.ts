@@ -115,6 +115,8 @@ export const storeSettingsSchema = z.object({
     .regex(/^\d{1,7}(?:[.,]\d{1,2})?$/, "shippingInvalid")
     .or(z.literal("")),
   codEnabled: z.enum(["1", "0"], { message: "serverError" }),
+  chatEnabled: z.enum(["1", "0"], { message: "serverError" }),
+  mobileAppEnabled: z.enum(["1", "0"], { message: "serverError" }),
 });
 
 /** Nombre maximal de caractères de l'identifiant, repris par le formulaire. */

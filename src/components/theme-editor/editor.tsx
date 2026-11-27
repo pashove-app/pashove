@@ -471,8 +471,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
   };
 
   const resetTheme = () => {
-    if (!window.confirm("Réinitialiser le thème sur le modèle Pashove Dawn ? Les modifications du brouillon seront perdues.")) return;
-    const fresh = createThemeDocument("dawn");
+    if (!window.confirm("Réinitialiser le thème sur le modèle Pashove Horizon ? Les modifications du brouillon seront perdues.")) return;
+    const fresh = createThemeDocument("horizon");
     commit(fresh, makeId("reset"));
     setSelectedTemplateId(fresh.templates[0].id);
     setSelection(null);

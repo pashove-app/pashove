@@ -8,6 +8,14 @@ import { refreshSession } from "@/lib/supabase/session";
 /** Fichiers servis tels quels (images, polices, robots.txt…). */
 const HAS_EXTENSION = /\.[^/]+$/;
 
+/**
+ * Manifeste et service worker d'une boutique : sur un domaine marqué, ils
+ * doivent être servis à la racine (`/manifest.webmanifest`, `/sw.js`) pour que
+ * l'application installée reste dans le périmètre du domaine. Le proxy les
+ * réécrit vers la route interne de la boutique.
+ */
+const BRANDED_PWA_ASSET = new Set(["/manifest.webmanifest", "/sw.js"]);
+
 const LOCALE_COOKIE = "pashove_locale";
 
 function negotiate(request: NextRequest): Locale {
@@ -29,7 +37,7 @@ export async function proxy(request: NextRequest) {
   if (
     pathname.startsWith("/api") ||
     pathname.startsWith("/_next") ||
-    HAS_EXTENSION.test(pathname)
+    (HAS_EXTENSION.test(pathname) && !BRANDED_PWA_ASSET.has(pathname))
   ) {
     return NextResponse.next();
   }

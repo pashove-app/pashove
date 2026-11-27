@@ -22,22 +22,31 @@ test("traduit un solde insuffisant", () => {
   );
 });
 
-test("traduit un réseau indisponible", () => {
+test("traduit un refus de l'opérateur", () => {
   assert.match(
-    saspayUserMessage(fake("network_unavailable", "operator unavailable")),
-    /momentanément indisponible/i,
+    saspayUserMessage(fake("saspay_error", "Refusé par l'opérateur.")),
+    /opérateur a refusé/i,
+  );
+});
+
+test("traduit un réseau indisponible pour le compte", () => {
+  assert.match(
+    saspayUserMessage(
+      fake("network_unavailable", "Ce réseau n'est pas disponible pour ce compte."),
+    ),
+    /pas disponible pour cette boutique/i,
   );
 });
 
 test("traduit un conflit d'idempotence", () => {
   assert.match(
     saspayUserMessage(fake("conflict", "idempotency key")),
-    /recharge précédente/i,
+    /déjà en cours/i,
   );
 });
 
 test("reprend le détail inconnu, tronqué", () => {
   const message = saspayUserMessage(fake("other", "x".repeat(300)));
-  assert.match(message, /SasPay a refusé le paiement/);
+  assert.match(message, /a refusé le paiement/);
   assert.ok(message.length < 250);
 });

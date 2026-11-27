@@ -1,7 +1,9 @@
 import { AdminHero } from "@/components/platform/admin-hero";
 import { ProviderConfigForm } from "@/components/platform/provider-config-form";
+import { SasPayHealthCard } from "@/components/platform/saspay-health";
 import { ButtonLink, Icon, icons } from "@/components/ui/primitives";
 import { adminPaymentProviders } from "@/lib/payments/queries";
+import { saspayHealth } from "@/lib/payments/saspay/health";
 
 const STATUS_LABEL = {
   active: "Actif",
@@ -16,7 +18,10 @@ function statusTone(status: string): string {
 }
 
 export default async function AdminProvidersPage() {
-  const providers = await adminPaymentProviders();
+  const [providers, health] = await Promise.all([
+    adminPaymentProviders(),
+    saspayHealth(),
+  ]);
 
   return (
     <div>
@@ -26,6 +31,8 @@ export default async function AdminProvidersPage() {
           Transactions
         </ButtonLink>
       </AdminHero>
+
+      <SasPayHealthCard health={health} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {providers.map((provider) => (

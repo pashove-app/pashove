@@ -10,6 +10,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { ACTIVE_STORE_COOKIE, currentStore } from "@/lib/stores/queries";
 import { parsePrice } from "@/lib/products/schema";
 import { createStoreSchema, sellingSchema, storeSettingsSchema } from "@/lib/stores/schema";
+import { seedDefaultTheme } from "@/lib/theme-editor/seed";
 import { geocodeAddress } from "@/lib/geo/geocode";
 import type { StoreFormState, StoreSettingsState } from "@/lib/stores/types";
 import { toFieldErrors } from "@/lib/validation";
@@ -66,7 +67,7 @@ export async function saveStoreAction(
   const supabase = await createClient();
   const existing = await currentStore();
 
-  const { error } = existing
+  const result = existing
     ? await supabase
         .from("stores")
         .update({
@@ -83,7 +84,17 @@ export async function saveStoreAction(
         p_currency: parsed.data.currency,
       });
 
-  if (error) return { status: "error", messageKey: messageKeyFor(error) };
+  if (result.error) {
+    return { status: "error", messageKey: messageKeyFor(result.error) };
+  }
+
+  // Une boutique neuve est immédiatement sur le thème Pashove Horizon, publié :
+  // le marchand n'a pas à ouvrir l'éditeur pour avoir une vitrine correcte.
+  const createdStoreId =
+    !existing && typeof result.data === "string" ? result.data : null;
+  if (createdStoreId) {
+    await seedDefaultTheme(createdStoreId, parsed.data.name);
+  }
 
   // Le nom de la boutique s'affiche dans l'en-tête de tout l'espace marchand.
   revalidatePath("/", "layout");
@@ -194,6 +205,8 @@ export async function saveStoreSettingsAction(
     bannerMediaId: field(formData, "bannerMediaId"),
     shippingFlat: field(formData, "shippingFlat"),
     codEnabled: field(formData, "codEnabled") === "on" ? "1" : "0",
+    chatEnabled: field(formData, "chatEnabled") === "on" ? "1" : "0",
+    mobileAppEnabled: field(formData, "mobileAppEnabled") === "on" ? "1" : "0",
   });
 
   if (!parsed.success) {
@@ -263,6 +276,8 @@ export async function saveStoreSettingsAction(
       banner_media_id: bannerMediaId,
       shipping_flat_amount: shippingFlat,
       cod_enabled: parsed.data.codEnabled === "1",
+      chat_enabled: parsed.data.chatEnabled === "1",
+      pwa_enabled: parsed.data.mobileAppEnabled === "1",
     })
     .eq("id", store.id);
 
@@ -283,7 +298,7 @@ export async function saveStoreSettingsAction(
   // La vitrine est mise en cache une minute : on invalide explicitement les
   // cinq langues pour que la modification soit visible immédiatement.
   for (const code of LOCALES) {
-    revalidatePath(`/${code}/store/${store.slug}`);
+    revalidatePath(`/${code}/store/${store.slug}`, "layout");
   }
 
   return { status: "saved" };
@@ -386,6 +401,10 @@ export async function createStoreAction(
     .from("stores")
     .update({ product_types: ["physical", "digital", "service"] })
     .eq("id", data as string);
+
+  if (typeof data === "string") {
+    await seedDefaultTheme(data, parsed.data.name);
+  }
 
   await rememberStore(data as string);
   revalidatePath("/", "layout");

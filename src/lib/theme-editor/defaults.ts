@@ -489,6 +489,7 @@ function defaultTemplates(home: ThemeSectionInstance[]): ThemeTemplate[] {
 }
 
 export type ThemePresetId =
+  | "horizon"
   | "dawn"
   | "mode"
   | "beaute"
@@ -506,6 +507,13 @@ export type ThemePresetMeta = {
 };
 
 export const THEME_LIBRARY: ThemePresetMeta[] = [
+  {
+    id: "horizon",
+    name: "Pashove Horizon",
+    description:
+      "Le thème par défaut Pashove : blanc, bleu électrique, hero éditorial et produits en vedette.",
+    swatches: ["#FFFFFF", "#2F5CFF", "#0B1220"],
+  },
   {
     id: "dawn",
     name: "Pashove Dawn",
@@ -571,6 +579,32 @@ type PresetTheme = {
 };
 
 const PRESET_THEMES: Record<ThemePresetId, PresetTheme> = {
+  horizon: {
+    palette: palette("palette-horizon", "Pashove", {
+      background: "#FFFFFF",
+      text: "#0B1220",
+      muted: "#5B6475",
+      accent: "#2F5CFF",
+      buttonBg: "#2F5CFF",
+      buttonText: "#FFFFFF",
+      border: "#E6E9F0",
+      badgePromo: "#2F5CFF",
+      badgeSoldOut: "#9AA3B2",
+      badgeNew: "#16A34A",
+    }),
+    headingFont: "inter",
+    bodyFont: "inter",
+    image: PLACEHOLDER_IMAGES.hero,
+    heading: "La sélection du moment",
+    subheading:
+      "Des objets choisis avec soin, des prix justes et une livraison suivie partout en Afrique de l’Ouest.",
+    collectionHeading: "Les nouveautés",
+    introHeading: "Pensé pour la vraie vie",
+    introText:
+      "Chaque produit est vérifié avant d’entrer dans la boutique. On privilégie les matières qui durent, les coupes qui se portent et les détails qui comptent.",
+    announce: "Livraison offerte dès 50 000 FCFA · Paiement Mobile Money",
+    stylePreset: "minimal",
+  },
   dawn: {
     palette: DEFAULT_PALETTES[0],
     headingFont: "sans",
@@ -764,6 +798,159 @@ const PRESET_THEMES: Record<ThemePresetId, PresetTheme> = {
   },
 };
 
+/**
+ * Accueil du thème Pashove Horizon.
+ *
+ * Structure reprise du thème Shopify « Horizon » : un hero à deux images avec
+ * titre et bouton superposés, un ruban défilant, une grille de produits, un
+ * bloc éditorial image + texte, des arguments, des avis et la newsletter.
+ */
+function horizonHomeSections(
+  options: Parameters<typeof defaultHomeSections>[0],
+): ThemeSectionInstance[] {
+  return [
+    section("hero", {
+      imageUrl: options?.image ?? PLACEHOLDER_IMAGES.hero,
+      imageUrl2: PLACEHOLDER_IMAGES.lifestyle,
+      showSecondImage: true,
+      imageAlt: "Sélection de la boutique",
+      eyebrow: "Nouvelle collection",
+      heading: options?.heading ?? "La sélection du moment",
+      subheading:
+        options?.subheading ??
+        "Des objets choisis avec soin, des prix justes et une livraison suivie.",
+      buttonLabel: options?.buttonLabel ?? "Découvrir la boutique",
+      buttonLink: "/products",
+      buttonLabel2: "Nous écrire",
+      buttonLink2: "/contact",
+      contentPosition: "left",
+      sectionHeight: "custom",
+      sectionHeightCustom: 560,
+      paddingTop: 0,
+      paddingBottom: 0,
+      textColor: "#FFFFFF",
+      overlayOpacity: 30,
+      headingSize: 56,
+      cornerRadius: 0,
+      animateOnScroll: false,
+    }),
+    section("marquee", {
+      text: "Livraison offerte dès 50 000 FCFA · Paiement Mobile Money · Retours sous 14 jours",
+      separator: "✦",
+      speed: 34,
+      pauseOnHover: true,
+      bodySize: 12,
+      contentWidth: "full",
+      paddingTop: 14,
+      paddingBottom: 14,
+    }),
+    section("featured-collection", {
+      eyebrow: "Boutique",
+      heading: options?.collectionHeading ?? "Les nouveautés",
+      subheading: "Les pièces disponibles tout de suite, prêtes à partir.",
+      productLimit: 8,
+      columnsDesktop: 4,
+      columnsMobile: 2,
+      showViewAll: true,
+      buttonLabel: "Voir tous les produits",
+      buttonLink: "/products",
+      paddingTop: 72,
+      paddingBottom: 72,
+    }),
+    section("image-with-text", {
+      imageUrl: PLACEHOLDER_IMAGES.lifestyle,
+      imageAlt: "L’esprit de la boutique",
+      mediaPosition: "right",
+      heading: options?.introHeading ?? "Pensé pour la vraie vie",
+      text:
+        options?.introText ??
+        "Chaque produit est testé avant d’entrer dans le catalogue. On privilégie les matières qui durent et les détails qui comptent.",
+      buttonLabel: "Notre histoire",
+      buttonLink: "/about",
+      paddingTop: 72,
+      paddingBottom: 72,
+      cornerRadius: 20,
+    }),
+    section(
+      "multicolumn",
+      {
+        heading: "Pourquoi nous choisir",
+        columnsDesktop: 3,
+        columnsMobile: 1,
+        paddingTop: 64,
+        paddingBottom: 64,
+      },
+      [
+        newBlock("column", {
+          settings: {
+            icon: "route",
+            heading: "Livraison suivie",
+            text: "Une commande, un suivi. Tu sais toujours où en est ton colis.",
+          },
+        }),
+        newBlock("column", {
+          settings: {
+            icon: "shield",
+            heading: "Paiement sécurisé",
+            text: "Mobile Money ou carte bancaire, protégé à chaque étape.",
+          },
+        }),
+        newBlock("column", {
+          settings: {
+            icon: "heart",
+            heading: "Service humain",
+            text: "Une question ? On répond en quelques heures, pas en quelques jours.",
+          },
+        }),
+      ],
+    ),
+    section(
+      "testimonials",
+      {
+        heading: "Ils nous font confiance",
+        columnsDesktop: 3,
+        columnsMobile: 1,
+        paddingTop: 64,
+        paddingBottom: 64,
+      },
+      [
+        newBlock("testimonial", {
+          settings: {
+            name: "Aminata",
+            role: "Bamako",
+            text: "Commande reçue en 48 h, emballage impeccable. Je recommande sans hésiter.",
+            rating: 5,
+          },
+        }),
+        newBlock("testimonial", {
+          settings: {
+            name: "Kwame",
+            role: "Accra",
+            text: "Les produits sont exactement comme sur les photos. Le service client est très réactif.",
+            rating: 5,
+          },
+        }),
+        newBlock("testimonial", {
+          settings: {
+            name: "Fatou",
+            role: "Dakar",
+            text: "J’ai payé avec Wave, tout a fonctionné du premier coup. Très simple.",
+            rating: 4,
+          },
+        }),
+      ],
+    ),
+    section("newsletter", {
+      heading: "Une bonne raison de revenir",
+      text: "Reçois les nouveautés et les offres avant tout le monde.",
+      buttonLabel: "Je m’inscris",
+      style: "card",
+      paddingTop: 72,
+      paddingBottom: 72,
+    }),
+  ];
+}
+
 /** Accueil enrichi du thème Premium : collage et citation en plus. */
 function premiumHomeSections(options: Parameters<typeof defaultHomeSections>[0]): ThemeSectionInstance[] {
   const base = defaultHomeSections(options);
@@ -807,23 +994,74 @@ function premiumHomeSections(options: Parameters<typeof defaultHomeSections>[0])
   ];
 }
 
-export function createThemeDocument(presetId: ThemePresetId = "dawn"): ThemeDocument {
-  const preset = PRESET_THEMES[presetId] ?? PRESET_THEMES.dawn;
+export function createThemeDocument(presetId: ThemePresetId = "horizon"): ThemeDocument {
+  const preset = PRESET_THEMES[presetId] ?? PRESET_THEMES.horizon;
+  const horizon = presetId === "horizon";
+
   const settings = defaultSettings({
     palettes: [preset.palette, ...DEFAULT_PALETTES.slice(1)],
     activePaletteId: preset.palette.id,
     headingFont: preset.headingFont,
     bodyFont: preset.bodyFont,
     stylePreset: preset.stylePreset,
+    ...(horizon
+      ? {
+          baseFontSize: 15,
+          lineHeight: 1.6,
+          headingWeight: 700,
+          letterSpacing: -0.1,
+          pageWidth: "1400" as const,
+          sectionSpacing: 72,
+          gridGapX: 20,
+          gridGapY: 32,
+          mediaRadius: 10,
+          collectionCardRadius: 6,
+          articleCardRadius: 6,
+          cardHover: "none" as const,
+          buttonHover: "shadow" as const,
+          productCard: {
+            radius: 6,
+            border: false,
+            shadow: false,
+            imageRatio: "portrait" as const,
+            showPrice: true,
+            showVendor: false,
+            showBadge: true,
+            badgeStyle: "pill" as const,
+          },
+          revealOnScroll: true,
+          revealAnimation: "fade" as const,
+          cartType: "drawer" as const,
+        }
+      : {}),
   });
+
+  const header = headerSections(preset.announce);
+  if (horizon) {
+    header[0] = {
+      ...header[0],
+      settings: {
+        ...header[0].settings,
+        backgroundColor: preset.palette.buttonBg,
+        textColor: preset.palette.buttonText,
+        bodySize: 12,
+      },
+    };
+  }
+
+  const home = presetId === "horizon"
+    ? horizonHomeSections
+    : presetId === "premium"
+      ? premiumHomeSections
+      : defaultHomeSections;
 
   return {
     schemaVersion: 1,
     settings,
-    header: headerSections(preset.announce),
+    header,
     footer: footerSections(),
     templates: defaultTemplates(
-      (presetId === "premium" ? premiumHomeSections : defaultHomeSections)({
+      home({
         heading: preset.heading,
         subheading: preset.subheading,
         collectionHeading: preset.collectionHeading,
@@ -835,7 +1073,7 @@ export function createThemeDocument(presetId: ThemePresetId = "dawn"): ThemeDocu
   };
 }
 
-export const DEFAULT_DOCUMENT = createThemeDocument("dawn");
+export const DEFAULT_DOCUMENT = createThemeDocument("horizon");
 
 export const TEMPLATE_TYPE_LABELS: Record<ThemeTemplateType, string> = {
   index: "Pages",

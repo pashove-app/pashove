@@ -2646,6 +2646,15 @@ const fr = {
     shippingFlatHelp: "En {currency}. 0 pour la livraison offerte.",
     codLabel: "Autoriser le paiement à la livraison",
     codHelp: "Le client paie à la réception de sa commande.",
+    experienceTitle: "Expérience client",
+    experienceText:
+      "Deux options qui changent la façon dont tes clients vivent ta boutique sur mobile.",
+    chatLabel: "Chat avec les clients",
+    chatHelp:
+      "La bulle de messagerie s’affiche sur ta vitrine. Désactive-la pendant une pause ou si tu préfères échanger par téléphone.",
+    appLabel: "Activer l’application mobile",
+    appHelp:
+      "Tes clients peuvent installer ta boutique comme une application, en plein écran, sans barre de navigateur. Produits, commandes et clients restent les mêmes.",
     uploadChoose: "Choisir une image",
     uploadReplace: "Remplacer",
     uploadRemove: "Retirer",
@@ -2684,6 +2693,11 @@ const fr = {
     contactEmail: "Écrire à la boutique",
     contactPhone: "Appeler la boutique",
     poweredBy: "Propulsé par Pashove",
+    appInstallTitle: "Installer {store}",
+    appInstallText: "Ajoute la boutique à ton écran d’accueil : accès direct, plein écran, plus rapide.",
+    appInstallButton: "Installer",
+    appInstallIos: "Dans Safari, touche Partager puis « Sur l’écran d’accueil ».",
+    appInstallClose: "Plus tard",
     metaFallback: "Découvre {name} sur Pashove",
     announcementFreeShipping: "Livraison offerte",
     announcementShipping: "Livraison : {amount}",
@@ -2866,6 +2880,15 @@ const fr = {
     checkoutPaymentFailedText: "La demande de paiement n’a pas été confirmée. Aucun montant n’a été débité. Tu peux réessayer.",    checkoutPaymentInvalid: "Choisis un moyen de paiement.",
 
     checkoutPaymentInProgress: "Une demande de paiement est déjà en cours pour ce numéro. Attends la confirmation ou 5 minutes avant de réessayer.",    checkoutCardInvalid: "Vérifie les informations de la carte.",
+
+    checkoutPaymentOperatorRefused: "{method} a refusé la demande. Vérifie que ton compte est actif et dispose du montant, puis réessaie.",
+    checkoutPaymentNetworkUnavailable: "{method} n’est pas disponible pour cette boutique. Choisis un autre moyen de paiement.",
+    checkoutPaymentInsufficientFunds: "Solde insuffisant sur ton compte {method}.",
+    checkoutPaymentPhoneInvalid: "Le numéro n’est pas reconnu par {method}. Vérifie-le puis réessaie.",
+    checkoutPaymentOtpRequired: "{method} demande un code de confirmation. Saisis-le puis relance.",
+    checkoutPaymentOtpInvalid: "Le code {method} est incorrect ou a expiré.",
+    checkoutPaymentUnreachable: "Le service de paiement n’a pas répondu. Vérifie ta commande avant de réessayer.",
+    checkoutPaymentCurrency: "Ce moyen de paiement ne peut pas être utilisé avec la devise de cette boutique.",
 
     checkoutRetryPayment: "Réessayer le paiement",    checkoutNameLabel: "Nom complet",
     checkoutEmailLabel: "E-mail",

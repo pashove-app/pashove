@@ -902,6 +902,188 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
       return <HeaderSection section={section} settings={settings} context={context} flags={flags} />;
     }
 
+    case "hero": {
+      const mobile = flags.device === "mobile";
+      const primary =
+        (mobile ? text(section, "mobileImageUrl", context) : "") ||
+        imageOf(section, context);
+      const second = bool(section, "showSecondImage", true)
+        ? text(section, "imageUrl2", context)
+        : "";
+      const position = text(section, "contentPosition", context, "left");
+      const ink = text(section, "textColor", context) || "#FFFFFF";
+      const overlay = Math.min(80, Math.max(0, num(section, "overlayOpacity", 32))) / 100;
+      const height = num(section, "sectionHeightCustom", 560);
+      const justify =
+        position === "center" ? "center" : position === "right" ? "flex-end" : "flex-start";
+
+      return (
+        <div
+          style={{
+            position: "relative",
+            width: "100%",
+            height: mobile ? Math.min(520, height) : height,
+            overflow: "hidden",
+            borderRadius: "var(--s-radius, 0)",
+            background: "var(--s-bg, var(--t-bg))",
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "grid",
+              gridTemplateColumns: mobile || !second ? "1fr" : "1fr 1fr",
+              gap: 6,
+            }}
+          >
+            <div style={{ position: "relative", minHeight: 0 }}>
+              <SmartImage
+                src={primary}
+                alt={text(section, "imageAlt", context, context.storeName)}
+                ratio="auto"
+                fit="cover"
+                radius={0}
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            </div>
+            {second ? (
+              <div style={{ position: "relative", minHeight: 0 }}>
+                <SmartImage
+                  src={second}
+                  alt=""
+                  ratio="auto"
+                  fit="cover"
+                  radius={0}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: `linear-gradient(90deg, rgb(0 0 0 / ${0.28 + overlay}) 0%, rgb(0 0 0 / ${overlay * 0.6}) 52%, rgb(0 0 0 / ${overlay * 0.25}) 100%)`,
+            }}
+          />
+
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: justify,
+              padding: "clamp(1.25rem, 4cqw, 3rem)",
+              color: ink,
+              textAlign: position as CSSProperties["textAlign"],
+            }}
+          >
+            <div style={{ maxWidth: 640, display: "flex", flexDirection: "column", alignItems: justify }}>
+              {text(section, "eyebrow", context) ? (
+                <p style={{ margin: "0 0 0.6rem", fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.18em", opacity: 0.85 }}>
+                  {text(section, "eyebrow", context)}
+                </p>
+              ) : null}
+              <h1
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--s-heading-font, inherit)",
+                  fontSize: "clamp(2rem, 4.6cqw, var(--s-heading-size, 3.5rem))",
+                  lineHeight: 1.04,
+                  fontWeight: 700,
+                  letterSpacing: "-0.035em",
+                }}
+              >
+                {text(section, "heading", context, context.storeName)}
+              </h1>
+              {text(section, "subheading", context) ? (
+                <p style={{ margin: "0.9rem 0 0", maxWidth: 520, fontSize: "0.95rem", lineHeight: 1.6, opacity: 0.9 }}>
+                  {text(section, "subheading", context)}
+                </p>
+              ) : null}
+              <div style={{ display: "flex", gap: 10, marginTop: 22, flexWrap: "wrap", justifyContent: justify }}>
+                <CtaLink label={text(section, "buttonLabel", context)} href={text(section, "buttonLink", context)} context={context} />
+                <CtaLink label={text(section, "buttonLabel2", context)} href={text(section, "buttonLink2", context)} context={context} secondary />
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    case "marquee": {
+      const list = text(section, "items", context)
+        .split("\n")
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      const messages = list.length
+        ? list
+        : [text(section, "text", context, "Livraison offerte · Paiement Mobile Money")];
+      const separator = text(section, "separator", context, "✦");
+      const duration = Math.min(90, Math.max(10, num(section, "speed", 32)));
+      const pause = bool(section, "pauseOnHover", true);
+      const name = `pashove-marquee-${section.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
+      return (
+        <div style={{ width: "100%", overflow: "hidden" }}>
+          <style>{`@keyframes ${name}{from{transform:translateX(0)}to{transform:translateX(-50%)}}${pause ? `.${name}:hover .${name}-track{animation-play-state:paused}` : ""}`}</style>
+          <div className={`${name}`} style={{ display: "flex", width: "max-content" }}>
+            <div
+              className={`${name}-track`}
+              style={{
+                display: "flex",
+                width: "max-content",
+                animation: `${name} ${duration}s linear infinite`,
+              }}
+            >
+              {[0, 1].map((copy) => (
+                <span
+                  key={copy}
+                  aria-hidden={copy === 1 ? "true" : undefined}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    whiteSpace: "nowrap",
+                    paddingRight: 8,
+                    fontSize: "var(--s-body-size, 12px)",
+                    fontWeight: 600,
+                    letterSpacing: "0.1em",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {messages.map((message, index) => (
+                    <span key={`${copy}-${index}`} style={{ display: "inline-flex", alignItems: "center" }}>
+                      {message}
+                      <span style={{ marginInline: 18, opacity: 0.5 }}>{separator}</span>
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    case "divider": {
+      const width = Math.min(100, Math.max(20, num(section, "dividerWidth", 100)));
+      return (
+        <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
+          <div
+            style={{
+              width: `${width}%`,
+              height: Math.max(1, num(section, "thickness", 1)),
+              borderRadius: 999,
+              background: "var(--s-border, var(--t-border))",
+            }}
+          />
+        </div>
+      );
+    }
+
     case "image-banner": {
       const image = imageOf(section, context);
       const overlay = bool(section, "overlay", true);

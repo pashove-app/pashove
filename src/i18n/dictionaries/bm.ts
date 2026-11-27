@@ -2571,6 +2571,15 @@ const bm: Dictionary = {
     shippingFlatHelp: "{currency} la. 0 = livrezɔn fu.",
     codLabel: "Sɔngɔ dama waati sɔn",
     codHelp: "Ja bɛ sɔngɔ dama a bɛ se ka kɛ a jɔlen kɔ.",
+    experienceTitle: "Saɲɛgɛ",
+    experienceText:
+      "Fɛɛrɛ fila min bɛ saɲɛgɛ yɛlɛ butiki la telefonu kɔnɔ.",
+    chatLabel: "Baro ni saɲɛgɛla",
+    chatHelp:
+      "Baro bulle bɛ faran butiki kɔnɔ. A da saŋa dɔ la walima ni i b'a fɛ ka baro kɛ telefonu la.",
+    appLabel: "Telefonu application da",
+    appHelp:
+      "I saɲɛgɛla bɛ se ka i butiki da application ye, ekran fɛɛ, browser barre tɛ. Fɛnw, komandiw ni saɲɛgɛlaw bɛ kɛ kelen.",
     uploadChoose: "Ja sugandi",
     uploadReplace: "A falen",
     uploadRemove: "A bɔ",
@@ -2608,6 +2617,11 @@ const bm: Dictionary = {
     contactEmail: "Ka sɛbɛn butiki ma",
     contactPhone: "Ka butiki wele",
     poweredBy: "Pashove bɛ a kɛ",
+    appInstallTitle: "{store} doni",
+    appInstallText: "I butiki doni i telefɔni ekran kanw ma: don minɛ, ekran fɛɛ.",
+    appInstallButton: "Doni",
+    appInstallIos: "Safari kɔnɔ, Partager digi, o kɔ « Sur l’écran d’accueil ».",
+    appInstallClose: "Kɔfɛ",
     metaFallback: "{name} jira Pashove kan",
     announcementFreeShipping: "Livrezɔn fu",
     announcementShipping: "Livrezɔn : {amount}",
@@ -2789,6 +2803,15 @@ const bm: Dictionary = {
     checkoutPaymentFailedText: "La demande de paiement n’a pas été confirmée. Aucun montant n’a été débité. Tu peux réessayer.",    checkoutPaymentInvalid: "Sara fɛɛrɛ sugandi.",
 
     checkoutPaymentInProgress: "Une demande de paiement est déjà en cours pour ce numéro. Attends la confirmation ou 5 minutes avant de réessayer.",    checkoutCardInvalid: "Karti kunnafoniw lajɛ.",
+
+    checkoutPaymentOperatorRefused: "{method} ye a jɔli. I ka konti ka kɛnɛ ani a bɛ sɔngɔ minɛ, o tun bɛɛ.",
+    checkoutPaymentNetworkUnavailable: "{method} tɛ se ka kɛ nin butiki ye. Paya wɛrɛ sugandi.",
+    checkoutPaymentInsufficientFunds: "Wariko man kɛnɛ {method} konti la.",
+    checkoutPaymentPhoneInvalid: "{method} ma nunmɔgɔ dɔn. A lajɛ ka o tun bɛɛ.",
+    checkoutPaymentOtpRequired: "{method} bɛ kɔdɛ confirmation ɲini. A sɛbɛn ka o tun bɛɛ.",
+    checkoutPaymentOtpInvalid: "{method} kɔdɛ man ɲi walima a tɛmɛnen.",
+    checkoutPaymentUnreachable: "Sara baara ma jaabi. I ka komandi lajɛ k'a tun bɛɛ.",
+    checkoutPaymentCurrency: "Nin sara fɛɛrɛ man se ka baara kɛ ni nin butiki wariko ye.",
 
     checkoutRetryPayment: "Réessayer le paiement",    checkoutNameLabel: "Tɔgɔ bɛɛ",
     checkoutEmailLabel: "E-mail",

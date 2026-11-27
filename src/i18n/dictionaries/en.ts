@@ -2578,6 +2578,15 @@ const en: Dictionary = {
     shippingFlatHelp: "In {currency}. 0 for free shipping.",
     codLabel: "Allow cash on delivery",
     codHelp: "The customer pays when the order is delivered.",
+    experienceTitle: "Customer experience",
+    experienceText:
+      "Two options that change how customers experience your store on mobile.",
+    chatLabel: "Chat with customers",
+    chatHelp:
+      "The chat bubble appears on your storefront. Turn it off during a break or if you prefer phone conversations.",
+    appLabel: "Enable the mobile app",
+    appHelp:
+      "Customers can install your store as a full-screen app without the browser bar. Products, orders and customers stay the same.",
     uploadChoose: "Choose an image",
     uploadReplace: "Replace",
     uploadRemove: "Remove",
@@ -2616,6 +2625,11 @@ const en: Dictionary = {
     contactEmail: "Email the store",
     contactPhone: "Call the store",
     poweredBy: "Powered by Pashove",
+    appInstallTitle: "Install {store}",
+    appInstallText: "Add the store to your home screen: one tap away, full screen, faster.",
+    appInstallButton: "Install",
+    appInstallIos: "In Safari, tap Share then “Add to Home Screen”.",
+    appInstallClose: "Later",
     metaFallback: "Discover {name} on Pashove",
     announcementFreeShipping: "Free shipping",
     announcementShipping: "Shipping: {amount}",
@@ -2797,6 +2811,15 @@ const en: Dictionary = {
     checkoutPaymentFailedText: "The payment request was not confirmed. No amount was charged. You can try again.",    checkoutPaymentInvalid: "Choose a payment method.",
 
     checkoutPaymentInProgress: "A payment request is already in progress for this number. Wait for confirmation or 5 minutes before trying again.",    checkoutCardInvalid: "Check the card details.",
+
+    checkoutPaymentOperatorRefused: "{method} declined the request. Check that your account is active and has enough balance, then try again.",
+    checkoutPaymentNetworkUnavailable: "{method} is not available for this store. Choose another payment method.",
+    checkoutPaymentInsufficientFunds: "Not enough balance on your {method} account.",
+    checkoutPaymentPhoneInvalid: "The number was not recognised by {method}. Check it and try again.",
+    checkoutPaymentOtpRequired: "{method} requires a confirmation code. Enter it and try again.",
+    checkoutPaymentOtpInvalid: "The {method} code is incorrect or has expired.",
+    checkoutPaymentUnreachable: "The payment service did not respond. Check your order before trying again.",
+    checkoutPaymentCurrency: "This payment method cannot be used with this store's currency.",
 
     checkoutRetryPayment: "Try payment again",    checkoutNameLabel: "Full name",
     checkoutEmailLabel: "Email",

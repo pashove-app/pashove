@@ -683,6 +683,64 @@ export const SECTION_SCHEMAS: SectionSchema[] = [
 
   /* ---------- Bannières et médias ---------- */
   section({
+    type: "hero",
+    label: "Hero éditorial",
+    description: "Deux images, un titre et un bouton — la bannière du thème Pashove Horizon.",
+    icon: "image",
+    category: "banner",
+    fields: [
+      { key: "imageUrl", label: "Image principale", type: "image", tab: "media", optional: true, defaultValue: "" },
+      { key: "imageUrl2", label: "Seconde image", type: "image", tab: "media", optional: true, defaultValue: "" },
+      { key: "mobileImageUrl", label: "Image (mobile)", type: "image", tab: "media", optional: true, defaultValue: "" },
+      text("imageAlt", "Texte alternatif", "media"),
+      toggle("showSecondImage", "Afficher la seconde image", "layout", true),
+      text("eyebrow", "Sur-titre"),
+      text("heading", "Titre", "content", { defaultValue: "La sélection du moment" }),
+      area("subheading", "Sous-titre"),
+      ...buttonFields,
+      select(
+        "contentPosition",
+        "Position du contenu",
+        "layout",
+        [
+          { value: "left", label: "Gauche" },
+          { value: "center", label: "Centre" },
+          { value: "right", label: "Droite" },
+        ],
+        "left",
+      ),
+    ],
+  }),
+  section({
+    type: "marquee",
+    label: "Bandeau défilant",
+    description: "Un ruban de texte qui défile, comme sur les thèmes éditoriaux.",
+    icon: "arrowRight",
+    category: "marketing",
+    fields: [
+      text("text", "Texte", "content", {
+        defaultValue: "Livraison offerte dès 50 000 FCFA · Paiement Mobile Money · Retours sous 14 jours",
+      }),
+      area("items", "Messages (un par ligne)", "content", {
+        help: "Si renseigné, remplace le texte unique.",
+      }),
+      text("separator", "Séparateur", "content", { defaultValue: "✦" }),
+      range("speed", "Durée d’un cycle", "effects", 10, 90, 32, { unit: "s" }),
+      toggle("pauseOnHover", "Pause au survol", "effects", true),
+    ],
+  }),
+  section({
+    type: "divider",
+    label: "Séparateur",
+    description: "Une ligne fine pour respirer entre deux sections.",
+    icon: "route",
+    category: "content",
+    fields: [
+      range("thickness", "Épaisseur", "borders", 1, 8, 1, { unit: "px" }),
+      range("dividerWidth", "Largeur du trait", "layout", 20, 100, 100, { unit: "%" }),
+    ],
+  }),
+  section({
     type: "image-banner",
     label: "Bannière d’image",
     icon: "image",

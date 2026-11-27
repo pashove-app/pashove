@@ -36,7 +36,7 @@ function toSummary(raw: RawTheme): ThemeSummary {
     name: raw.name,
     status: raw.status === "published" ? "published" : "draft",
     isActive: raw.isActive === true,
-    draft: normalizeDocument(raw.draft) ?? createThemeDocument("dawn"),
+    draft: normalizeDocument(raw.draft) ?? createThemeDocument("horizon"),
     updatedAt: raw.updatedAt ?? null,
     publishedAt: raw.publishedAt ?? null,
   };
@@ -53,8 +53,8 @@ export async function loadEditorData(storeId: string): Promise<ThemeEditorData> 
   if (themes.length === 0) {
     const { data: created } = await supabase.rpc("theme_create", {
       p_store_id: storeId,
-      p_name: "Pashove Dawn",
-      p_document: createThemeDocument("dawn"),
+      p_name: "Pashove Horizon",
+      p_document: createThemeDocument("horizon"),
     });
 
     if (created && typeof created === "object") {
@@ -118,7 +118,7 @@ export async function getThemeVersions(
     createdAt: row.created_at,
     createdBy: row.created_by,
     authorName: row.created_by ? names.get(row.created_by) ?? null : null,
-    snapshot: normalizeDocument(row.snapshot) ?? createThemeDocument("dawn"),
+    snapshot: normalizeDocument(row.snapshot) ?? createThemeDocument("horizon"),
   }));
 }
 

@@ -11,6 +11,7 @@ import { publicUrl } from "@/lib/r2/media";
 import type { PublicStore } from "@/lib/storefront/queries";
 import { AffiliateClickTracker } from "@/components/affiliates/click-tracker";
 import { StorefrontChat } from "@/components/messages/chat-widget";
+import { StoreInstallPrompt } from "@/components/storefront/install-prompt";
 import { getPublicStoreTheme } from "@/lib/theme/queries";
 import { themeStyle } from "@/lib/theme/style";
 import { ThemeScope } from "@/components/theme/theme-scope";
@@ -52,12 +53,28 @@ export async function StorefrontShell({
           policySlugs={policySlugs}
         />
       )}
-      <StorefrontChat
-        slug={store.slug}
-        locale={locale}
-        labels={t.messages}
-        localeTag={LOCALE_META[locale].tag}
-      />
+      {store.chat_enabled ? (
+        <StorefrontChat
+          slug={store.slug}
+          locale={locale}
+          labels={t.messages}
+          localeTag={LOCALE_META[locale].tag}
+        />
+      ) : null}
+      {store.pwa_enabled ? (
+        <StoreInstallPrompt
+          slug={store.slug}
+          locale={locale}
+          storeName={store.name}
+          labels={{
+            title: t.storefront.appInstallTitle,
+            text: t.storefront.appInstallText,
+            button: t.storefront.appInstallButton,
+            iosText: t.storefront.appInstallIos,
+            close: t.storefront.appInstallClose,
+          }}
+        />
+      ) : null}
     </div>
   );
 }

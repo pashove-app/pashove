@@ -2580,6 +2580,15 @@ const ln: Dictionary = {
     shippingFlatHelp: "Na {currency}. 0 mpo na botinda ofele.",
     codLabel: "Pesa nzela ya kofuta na ntango ya bokɔmɔ",
     codHelp: "Mokili afutaka ntango babongisi ye elɔ́kɔ.",
+    experienceTitle: "Likambo ya bakiliya",
+    experienceText:
+      "Makambo mibale oyo ebongisaka ndenge bakiliya bamonaka magazini na yo na telefone.",
+    chatLabel: "Masolo na bakiliya",
+    chatHelp:
+      "Bulle ya masolo ebimonanaka na vitrine na yo. Boma yango tango ozali na bopemi to soki olingi kosolola na telefone.",
+    appLabel: "Fungola application ya telefone",
+    appHelp:
+      "Bakiliya bakoki kofungola magazini na yo lokola application, na ekran mobimba, libanda ya barre ya navigateur. Biloko, ba commandes mpe bakiliya ezali ndenge moko.",
     uploadChoose: "Pɔní etyɛ́nɛ",
     uploadReplace: "Bongola",
     uploadRemove: "Longola",
@@ -2617,6 +2626,11 @@ const ln: Dictionary = {
     contactEmail: "Kokomela magazini",
     contactPhone: "Kobenga magazini",
     poweredBy: "Pashove nde esalaki",
+    appInstallTitle: "Fungola {store}",
+    appInstallText: "Bakisa magazini na écran ya liboso: kokɔta noki, na ekran mobimba.",
+    appInstallButton: "Fungola",
+    appInstallIos: "Na Safari, finá Partager sima « Sur l’écran d’accueil ».",
+    appInstallClose: "Simbi",
     metaFallback: "Talá {name} na Pashove",
     announcementFreeShipping: "Botindaki ofele",
     announcementShipping: "Botindaki : {amount}",
@@ -2798,6 +2812,15 @@ const ln: Dictionary = {
     checkoutPaymentFailedText: "La demande de paiement n’a pas été confirmée. Aucun montant n’a été débité. Tu peux réessayer.",    checkoutPaymentInvalid: "Pona moyen ya kofuta.",
 
     checkoutPaymentInProgress: "Une demande de paiement est déjà en cours pour ce numéro. Attends la confirmation ou 5 minutes avant de réessayer.",    checkoutCardInvalid: "Tala makambo ya carte.",
+
+    checkoutPaymentOperatorRefused: "{method} aboyi demande. Talá ete compte na yo ezala activé mpe ezala na mbongo, sima meka lisusu.",
+    checkoutPaymentNetworkUnavailable: "{method} ezali te mpo na magazini oyo. Pona nzela mosusu ya kofuta.",
+    checkoutPaymentInsufficientFunds: "Mbongo ekoki te na compte {method} na yo.",
+    checkoutPaymentPhoneInvalid: "{method} eyebi numéro yango te. Talá yango sima meka lisusu.",
+    checkoutPaymentOtpRequired: "{method} esengi code ya confirmation. Kɔtisa yango sima meka lisusu.",
+    checkoutPaymentOtpInvalid: "Code ya {method} ezali mabe to eleki.",
+    checkoutPaymentUnreachable: "Service ya kofuta eyanoli te. Talá commande na yo liboso ya komeka lisusu.",
+    checkoutPaymentCurrency: "Nzela oyo ya kofuta ekoki kosalela devize ya magazini oyo te.",
 
     checkoutRetryPayment: "Réessayer le paiement",    checkoutNameLabel: "Nkómbó mobimba",
     checkoutEmailLabel: "E-mail",

@@ -27,8 +27,8 @@ export async function POST(request: Request) {
   if (!context) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const body = await readJson(request);
-  const name = typeof body.name === "string" ? body.name : "Pashove Dawn";
-  const preset = typeof body.preset === "string" ? body.preset : "dawn";
+  const name = typeof body.name === "string" ? body.name : "Pashove Horizon";
+  const preset = typeof body.preset === "string" ? body.preset : "horizon";
 
   const result = await createTheme(
     context.storeId,

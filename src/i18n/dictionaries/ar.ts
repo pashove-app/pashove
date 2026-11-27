@@ -2552,6 +2552,14 @@ const ar: Dictionary = {
     shippingFlatHelp: "بالـ {currency}. 0 يعني توصيلًا مجانيًا.",
     codLabel: "السماح بالدفع عند الاستلام",
     codHelp: "يدفع العميل عند استلام طلبه.",
+    experienceTitle: "تجربة العميل",
+    experienceText: "خياران يغيّران طريقة تجربة عملائك لمتجرك على الهاتف.",
+    chatLabel: "الدردشة مع العملاء",
+    chatHelp:
+      "تظهر فقاعة الدردشة على واجهة متجرك. أوقفها أثناء فترة توقف أو إذا كنت تفضل التواصل هاتفيًا.",
+    appLabel: "تفعيل تطبيق الهاتف",
+    appHelp:
+      "يمكن لعملائك تثبيت متجرك كتطبيق بملء الشاشة دون شريط المتصفح. تبقى المنتجات والطلبات والعملاء كما هي.",
     uploadChoose: "اختر صورة",
     uploadReplace: "استبدال",
     uploadRemove: "إزالة",
@@ -2589,6 +2597,11 @@ const ar: Dictionary = {
     contactEmail: "راسل المتجر",
     contactPhone: "اتصل بالمتجر",
     poweredBy: "مدعوم من Pashove",
+    appInstallTitle: "ثبّت {store}",
+    appInstallText: "أضف المتجر إلى شاشتك الرئيسية: وصول مباشر، بملء الشاشة، وأسرع.",
+    appInstallButton: "تثبيت",
+    appInstallIos: "في Safari، اضغط مشاركة ثم « إضافة إلى الشاشة الرئيسية ».",
+    appInstallClose: "لاحقًا",
     metaFallback: "اكتشف {name} على Pashove",
     announcementFreeShipping: "توصيل مجاني",
     announcementShipping: "التوصيل: {amount}",
@@ -2770,6 +2783,15 @@ const ar: Dictionary = {
     checkoutPaymentFailedText: "لم يتم تأكيد طلب الدفع. لم يتم خصم أي مبلغ. يمكنك المحاولة مرة أخرى.",    checkoutPaymentInvalid: "اختر طريقة دفع.",
 
     checkoutPaymentInProgress: "طلب دفع قيد المعالجة لهذا الرقم. انتظر التأكيد أو 5 دقائق قبل المحاولة مرة أخرى.",    checkoutCardInvalid: "تحقق من بيانات البطاقة.",
+
+    checkoutPaymentOperatorRefused: "رفض {method} الطلب. تحقق من أن حسابك نشط وبه رصيد كافٍ ثم أعد المحاولة.",
+    checkoutPaymentNetworkUnavailable: "{method} غير متاح لهذا المتجر. اختر وسيلة دفع أخرى.",
+    checkoutPaymentInsufficientFunds: "الرصيد غير كافٍ في حساب {method}.",
+    checkoutPaymentPhoneInvalid: "لم يتعرف {method} على الرقم. تحقق منه ثم أعد المحاولة.",
+    checkoutPaymentOtpRequired: "يطلب {method} رمز تأكيد. أدخله ثم أعد المحاولة.",
+    checkoutPaymentOtpInvalid: "رمز {method} غير صحيح أو منتهي الصلاحية.",
+    checkoutPaymentUnreachable: "لم تستجب خدمة الدفع. تحقق من طلبك قبل إعادة المحاولة.",
+    checkoutPaymentCurrency: "لا يمكن استخدام وسيلة الدفع هذه مع عملة هذا المتجر.",
 
     checkoutRetryPayment: "أعد محاولة الدفع",    checkoutNameLabel: "الاسم الكامل",
     checkoutEmailLabel: "البريد الإلكتروني",

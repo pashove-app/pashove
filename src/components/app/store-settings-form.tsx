@@ -223,6 +223,30 @@ export function StoreSettingsForm({
         </div>
       </Card>
 
+      <Card title={t.settings.experienceTitle} text={t.settings.experienceText}>
+        <div>
+          <Checkbox
+            name="chatEnabled"
+            defaultChecked={store.chat_enabled !== false}
+            label={t.settings.chatLabel}
+          />
+          <p className="mt-1 ps-8 text-[0.75rem] leading-relaxed text-subtle">
+            {t.settings.chatHelp}
+          </p>
+        </div>
+
+        <div>
+          <Checkbox
+            name="mobileAppEnabled"
+            defaultChecked={store.pwa_enabled === true}
+            label={t.settings.appLabel}
+          />
+          <p className="mt-1 ps-8 text-[0.75rem] leading-relaxed text-subtle">
+            {t.settings.appHelp}
+          </p>
+        </div>
+      </Card>
+
       {state.status === "unconfigured" ? (
         <FormNotice>{errors.notConfigured}</FormNotice>
       ) : null}

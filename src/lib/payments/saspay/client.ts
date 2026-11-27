@@ -52,6 +52,11 @@ export type SasPayPayinRate = {
     otp_instructions?: string;
     tiers?: SasPayPayinTier[];
   };
+  payout?: {
+    available: boolean;
+    otp_required?: boolean;
+    tiers?: SasPayPayinTier[];
+  };
 };
 
 export type SasPayExchangeRate = {
@@ -74,13 +79,87 @@ export type SasPayBalance = {
 export class SasPayError extends Error {
   readonly code: string;
   readonly status: number;
+  /** Corps brut renvoyé par SasPay, quand il y en a un. */
+  readonly payload?: unknown;
+  /** Transaction créée puis refusée : SasPay la renvoie dans certains 4xx. */
+  readonly transactionId?: string;
+  readonly transactionStatus?: string;
 
-  constructor(code: string, status: number, message: string) {
+  constructor(
+    code: string,
+    status: number,
+    message: string,
+    payload?: unknown,
+    transactionId?: string,
+    transactionStatus?: string,
+  ) {
     super(message);
     this.name = "SasPayError";
     this.code = code;
     this.status = status;
+    this.payload = payload;
+    this.transactionId = transactionId;
+    this.transactionStatus = transactionStatus;
   }
+}
+
+type SasPayErrorBody = {
+  message?: string;
+  detail?: string;
+  code?: string | number;
+  error?: {
+    detail?: string;
+    message?: string;
+    code?: string;
+    transaction?: unknown;
+    transaction_id?: unknown;
+    id?: unknown;
+    status?: unknown;
+  };
+  transaction?: unknown;
+  transaction_id?: unknown;
+  id?: unknown;
+  status?: unknown;
+};
+
+function objectOf(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
+
+/**
+ * SasPay place l'identifiant de transaction à des endroits différents selon
+ * la version de l'API. On le cherche partout plutôt que de perdre la trace
+ * d'une transaction déjà créée côté passerelle.
+ */
+function transactionFields(body: SasPayErrorBody | null) {
+  if (!body) return { id: undefined, status: undefined };
+
+  const nested = objectOf(body.error?.transaction);
+  const root = objectOf(body.transaction);
+  const candidate =
+    nested?.id ??
+    root?.id ??
+    body.error?.transaction_id ??
+    body.transaction_id ??
+    body.error?.id ??
+    body.id;
+
+  const statusCandidate = nested?.status ?? root?.status ?? body.error?.status ?? body.status;
+
+  return {
+    id: typeof candidate === "string" ? candidate : undefined,
+    status: typeof statusCandidate === "string" ? statusCandidate : undefined,
+  };
+}
+
+function errorMessage(body: SasPayErrorBody | null, fallback: string): string {
+  return (
+    body?.error?.detail ??
+    body?.error?.message ??
+    body?.detail ??
+    body?.message ??
+    fallback
+  );
 }
 
 const BASE_URL = (
@@ -157,16 +236,16 @@ async function requestOnce<T>(path: string, init?: RequestInit): Promise<T> {
     }
 
     if (!response.ok) {
-      const body = payload as {
-        message?: string;
-        code?: string | number;
-        error?: { detail?: string; code?: string };
-      } | null;
+      const body = payload as SasPayErrorBody | null;
+      const transaction = transactionFields(body);
 
       throw new SasPayError(
         String(body?.error?.code ?? body?.code ?? "saspay_error"),
         response.status,
-        body?.error?.detail ?? body?.message ?? response.statusText,
+        errorMessage(body, response.statusText),
+        payload,
+        transaction.id,
+        transaction.status,
       );
     }
 
@@ -464,6 +543,51 @@ export async function listAllExchangeRates(): Promise<SasPayExchangeRate[]> {
 
 export async function listBalances(): Promise<SasPayBalance[]> {
   return listOf<SasPayBalance>(await request("/merchant-balances/?page=1&page_size=100"));
+}
+
+export type SasPayTransaction = {
+  id: string;
+  reference?: string;
+  country_code?: string;
+  network_code?: string;
+  transaction_type?: string;
+  flow_direction?: string;
+  requested_amount?: string;
+  currency?: string;
+  status?: string;
+  description?: string;
+  metadata?: Record<string, unknown>;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SasPayAttempt = {
+  id: string;
+  transaction: string;
+  status: string;
+  msisdn?: string;
+  error_message?: string;
+  started_at?: string;
+  ended_at?: string;
+  created_at?: string;
+};
+
+/** Dernières transactions de la passerelle (lecture seule, diagnostic). */
+export async function listTransactions(limit = 50): Promise<SasPayTransaction[]> {
+  const rows = listOf<SasPayTransaction>(
+    await request(`/transactions/?page=1&page_size=${Math.min(100, Math.max(1, limit))}`),
+  );
+  return rows.slice(0, limit);
+}
+
+/** Tentatives de routage d'une transaction, avec le motif réel du refus. */
+export async function listTransactionAttempts(limit = 100): Promise<SasPayAttempt[]> {
+  const rows = listOf<SasPayAttempt>(
+    await request(
+      `/transaction-attempts/?page=1&page_size=${Math.min(100, Math.max(1, limit))}`,
+    ),
+  );
+  return rows.slice(0, limit);
 }
 
 /* ------------------------------------------------------------------ *

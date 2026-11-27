@@ -101,7 +101,7 @@ export async function duplicateTheme(
 
   if (error || !data) return errorCode(error);
   const row = data as { id: string; name: string; draft: unknown };
-  const document = normalizeDocument(row.draft) ?? createThemeDocument("dawn");
+  const document = normalizeDocument(row.draft) ?? createThemeDocument("horizon");
   return {
     ok: true,
     data: {
