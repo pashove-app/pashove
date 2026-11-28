@@ -6,10 +6,6 @@ import { activePalette } from "@/components/theme-renderer/style";
 
 export const dynamic = "force-dynamic";
 
-function platformOrigin(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL ?? "https://pashove.com").replace(/\/+$/, "");
-}
-
 /**
  * Manifeste PWA propre à une boutique.
  *
@@ -32,15 +28,17 @@ export async function GET(
   }
 
   const branded = request.headers.get("x-pashove-branded") === "1";
-  const home = branded ? "/" : `/${locale}/store/${store.slug}`;
-  const scope = branded ? "/" : `/${locale}/store/${store.slug}/`;
+  const base = branded ? "" : `/${locale}/store/${store.slug}`;
+  const home = branded ? "/" : base;
+  const scope = branded ? "/" : `${base}/`;
   const document = await getPublicThemeDocument(store.slug);
   const palette = document ? activePalette(document.document.settings) : null;
 
   const themeColor = palette?.buttonBg || palette?.accent || "#2F5CFF";
   const backgroundColor = palette?.background || "#FFFFFF";
-  const origin = platformOrigin();
-  const iconBase = `${origin}/${locale}/store/${store.slug}/icon`;
+  const iconBase = branded
+    ? ""
+    : `/${locale}/store/${store.slug}`;
 
   const description =
     store.hero_subtitle?.trim() ||
@@ -54,7 +52,7 @@ export async function GET(
     description,
     lang: locale,
     dir: directionOf(locale as Locale),
-    start_url: `${home}${home.includes("?") ? "&" : "?"}source=pwa`,
+    start_url: branded ? "/?source=pwa" : `${base}/?source=pwa`,
     scope,
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
@@ -62,38 +60,38 @@ export async function GET(
     background_color: backgroundColor,
     theme_color: themeColor,
     categories: ["shopping", "business"],
-    icons: [
-      {
-        src: `${iconBase}/192`,
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "any",
-      },
-      {
-        src: `${iconBase}/512`,
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "any",
-      },
-      {
-        src: `${iconBase}/512?maskable=1`,
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable",
-      },
-      {
-        src: "/pwa/icon-192.png",
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "any",
-      },
-      {
-        src: "/pwa/icon-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "any",
-      },
-    ],
+    prefer_related_applications: false,
+    icons: branded
+      ? [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          {
+            src: "/icon-maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ]
+      : [
+          {
+            src: `${iconBase}/icon/192`,
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: `${iconBase}/icon/512`,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: `${iconBase}/icon/512?maskable=1`,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
   };
 
   return NextResponse.json(manifest, {

@@ -4,8 +4,8 @@ import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { buttonClass, Icon, icons, Spinner } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { uploadWithPresign } from "@/lib/media/upload-client";
-import { MAX_IMAGE_BYTES, type MediaKind } from "@/lib/r2/media";
+import { normalizeImageFile, uploadWithPresign, UploadError } from "@/lib/media/upload-client";
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, type MediaKind } from "@/lib/r2/media";
 
 export type MediaValue = { id: string; url: string } | null;
 
@@ -18,9 +18,17 @@ export type MediaUploaderLabels = {
   errorType: string;
   errorSize: string;
   errorUpload: string;
+  errorHeic?: string;
 };
 
-const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const ACCEPTED = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+];
 
 /**
  * Téléverseur d'image : dépôt ou sélection, envoi direct vers R2, aperçu.
@@ -36,6 +44,7 @@ export function MediaUploader({
   initial,
   labels,
   wide = false,
+  mode = "image",
 }: {
   name: string;
   kind: MediaKind;
@@ -44,7 +53,10 @@ export function MediaUploader({
   initial: MediaValue;
   labels: MediaUploaderLabels;
   wide?: boolean;
+  /** Une vidéo de fond utilise les mêmes règles de stockage, sans image. */
+  mode?: "image" | "video";
 }) {
+  const video = mode === "video";
   const [media, setMedia] = useState<MediaValue>(initial);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -54,16 +66,39 @@ export function MediaUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
 
-  async function handleFile(file: File) {
+  async function handleFile(raw: File) {
     setError(null);
 
-    if (!ACCEPTED.includes(file.type)) {
-      setError(labels.errorType);
-      return;
+    let file = raw;
+    if (video) {
+      if (!["video/mp4", "video/webm"].includes(raw.type)) {
+        setError("Formats vidéo acceptés : MP4 ou WebM.");
+        return;
+      }
+    } else {
+      try {
+        file = await normalizeImageFile(raw);
+      } catch (cause) {
+        setError(
+          cause instanceof UploadError && cause.code === "heic_unsupported"
+            ? labels.errorHeic ?? labels.errorType
+            : labels.errorType,
+        );
+        return;
+      }
+
+      if (!ACCEPTED.includes(file.type)) {
+        setError(labels.errorType);
+        return;
+      }
     }
 
-    if (file.size > MAX_IMAGE_BYTES) {
-      setError(labels.errorSize);
+    if (file.size > (video ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
+      setError(
+        video
+          ? "Vidéo trop lourde. Maximum 20 Mo."
+          : labels.errorSize,
+      );
       return;
     }
 
@@ -93,7 +128,7 @@ export function MediaUploader({
             onClick={() => setMedia(null)}
             className="text-[0.75rem] font-medium text-subtle transition-colors hover:text-fg"
           >
-            {labels.remove}
+            {video ? "Retirer" : labels.remove}
           </button>
         ) : null}
       </div>
@@ -121,13 +156,24 @@ export function MediaUploader({
           )}
         >
           {media ? (
-            <Image
-              src={media.url}
-              alt=""
-              fill
-              sizes="256px"
-              className="object-cover"
-            />
+            video ? (
+              <video
+                src={media.url}
+                autoPlay
+                muted
+                loop
+                playsInline
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Image
+                src={media.url}
+                alt=""
+                fill
+                sizes="256px"
+                className="object-cover"
+              />
+            )
           ) : (
             <span className="flex h-full w-full items-center justify-center text-faint">
               <Icon
@@ -153,7 +199,13 @@ export function MediaUploader({
             onClick={() => inputRef.current?.click()}
             className={buttonClass({ variant: "outline", size: "sm" })}
           >
-            {media ? labels.replace : labels.choose}
+            {video
+              ? media
+                ? "Remplacer la vidéo"
+                : "Choisir une vidéo"
+              : media
+                ? labels.replace
+                : labels.choose}
           </button>
           <p className="text-[0.6875rem] text-faint">{labels.drop}</p>
         </div>
@@ -163,7 +215,7 @@ export function MediaUploader({
         ref={inputRef}
         id={inputId}
         type="file"
-        accept={ACCEPTED.join(",")}
+        accept={video ? "video/mp4,video/webm" : "image/*,image/heic,image/heif"}
         className="sr-only"
         onChange={(event) => {
           const file = event.target.files?.[0];

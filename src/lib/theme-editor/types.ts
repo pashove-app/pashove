@@ -153,6 +153,8 @@ export type ThemeSettings = {
   currencyShowCode: boolean;
   currencySymbolPosition: "before" | "after";
   currencyThousands: "space" | "comma" | "dot";
+  /** Barre de navigation fixe en bas sur mobile. */
+  mobileTabBar: boolean;
   cartType: "drawer" | "page" | "popup";
   cartShowVendor: boolean;
   cartNote: boolean;

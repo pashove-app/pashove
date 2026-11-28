@@ -46,6 +46,13 @@ export type Store = {
   chat_enabled: boolean;
   /** Boutique installable comme application mobile (PWA). */
   pwa_enabled: boolean;
+  /** Style de la bannière d'installation PWA. */
+  pwa_banner_style: "topbar" | "card" | "overlay";
+  pwa_banner_color: string | null;
+  pwa_banner_media_id: string | null;
+  pwa_banner_video_media_id: string | null;
+  pwa_banner: { object_key: string } | null;
+  pwa_banner_video: { object_key: string } | null;
   /** Clé R2 de l'image, lue par jointure — l'URL publique s'en déduit. */
   logo: { object_key: string } | null;
   banner: { object_key: string } | null;
@@ -57,7 +64,10 @@ const COLUMNS = [
   "description, hero_title, hero_subtitle, contact_email, contact_phone",
   "address, latitude, longitude",
   "logo_media_id, banner_media_id, shipping_flat_amount, cod_enabled, gift_enabled",
-  "chat_enabled, pwa_enabled",
+  "chat_enabled, pwa_enabled, pwa_banner_style, pwa_banner_color",
+  "pwa_banner_media_id, pwa_banner_video_media_id",
+  "pwa_banner:media_assets!pwa_banner_media_id(object_key)",
+  "pwa_banner_video:media_assets!pwa_banner_video_media_id(object_key)",
   "fee_charge_mode, delivery_mode, delivery_countries",
   "logo:media_assets!logo_media_id(object_key)",
   "banner:media_assets!banner_media_id(object_key)",
@@ -103,6 +113,10 @@ export async function listStoreMemberships(): Promise<StoreMembership[]> {
       .replace(", fee_charge_mode", "")
       .replace(", delivery_mode", "")
       .replace(", delivery_countries", "")
+      .replace(", chat_enabled, pwa_enabled, pwa_banner_style, pwa_banner_color", "")
+      .replace(", pwa_banner_media_id, pwa_banner_video_media_id", "")
+      .replace(", pwa_banner:media_assets!pwa_banner_media_id(object_key)", "")
+      .replace(", pwa_banner_video:media_assets!pwa_banner_video_media_id(object_key)", "")
       .replace(", chat_enabled, pwa_enabled", "");
     const fallback = await query(legacy);
     data = fallback.data;
@@ -135,6 +149,18 @@ export async function listStoreMemberships(): Promise<StoreMembership[]> {
           : [row.store.country],
         chat_enabled: row.store.chat_enabled !== false,
         pwa_enabled: row.store.pwa_enabled === true,
+        pwa_banner_style: (
+          row.store.pwa_banner_style === "topbar"
+            ? "topbar"
+            : row.store.pwa_banner_style === "overlay"
+              ? "overlay"
+              : "card"
+        ) as Store["pwa_banner_style"],
+        pwa_banner_color: row.store.pwa_banner_color ?? null,
+        pwa_banner_media_id: row.store.pwa_banner_media_id ?? null,
+        pwa_banner_video_media_id: row.store.pwa_banner_video_media_id ?? null,
+        pwa_banner: row.store.pwa_banner ?? null,
+        pwa_banner_video: row.store.pwa_banner_video ?? null,
       },
     }))
     .sort((left, right) =>

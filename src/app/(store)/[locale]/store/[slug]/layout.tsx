@@ -55,7 +55,9 @@ export async function generateMetadata({
       statusBarStyle: "default",
     },
     icons: {
-      apple: `${platformOrigin()}/${locale}/store/${store.slug}/icon/180`,
+      apple: branded
+        ? "/apple-touch-icon.png"
+        : `${platformOrigin()}/${locale}/store/${store.slug}/icon/180`,
     },
   };
 }

@@ -22,6 +22,10 @@ export type PublicStore = {
   delivery_mode: "self" | "pashove";
   chat_enabled: boolean;
   pwa_enabled: boolean;
+  pwa_banner_style: "topbar" | "card" | "overlay";
+  pwa_banner_color: string | null;
+  pwa_banner: { object_key: string } | null;
+  pwa_banner_video: { object_key: string } | null;
 };
 
 export type StorefrontStatus = "active" | "suspended" | "missing";
@@ -32,7 +36,9 @@ const COLUMNS = [
   "banner:media_assets!banner_media_id(object_key)",
   "contact_email, contact_phone, country, currency, category",
   "shipping_flat_amount, cod_enabled, gift_enabled, delivery_mode",
-  "chat_enabled, pwa_enabled",
+  "chat_enabled, pwa_enabled, pwa_banner_style, pwa_banner_color",
+  "pwa_banner:media_assets!pwa_banner_media_id(object_key)",
+  "pwa_banner_video:media_assets!pwa_banner_video_media_id(object_key)",
 ].join(", ");
 
 /** Normalise un segment d'URL avant de le comparer : les slugs sont minuscules. */
@@ -70,10 +76,14 @@ async function readStore(slug: string): Promise<PublicStore | null> {
     const legacy = await supabase
       .from("stores")
       .select(
-        COLUMNS.replace(", chat_enabled, pwa_enabled", "").replace(
-          ", delivery_mode",
+        COLUMNS.replace(
+          ", chat_enabled, pwa_enabled, pwa_banner_style, pwa_banner_color",
           "",
-        ),
+        )
+          .replace(", pwa_banner:media_assets!pwa_banner_media_id(object_key)", "")
+          .replace(", pwa_banner_video:media_assets!pwa_banner_video_media_id(object_key)", "")
+          .replace(", chat_enabled, pwa_enabled", "")
+          .replace(", delivery_mode", ""),
       )
       .eq("slug", normalize(slug))
       .maybeSingle();
@@ -81,6 +91,9 @@ async function readStore(slug: string): Promise<PublicStore | null> {
   }
 
   if (!data) return null;
+
+  const bannerStyle = (data as { pwa_banner_style?: unknown }).pwa_banner_style;
+  const bannerColor = (data as { pwa_banner_color?: unknown }).pwa_banner_color;
 
   return {
     ...(data as unknown as PublicStore),
@@ -90,6 +103,16 @@ async function readStore(slug: string): Promise<PublicStore | null> {
         : "self",
     chat_enabled: (data as { chat_enabled?: unknown }).chat_enabled !== false,
     pwa_enabled: (data as { pwa_enabled?: unknown }).pwa_enabled === true,
+    pwa_banner_style:
+      bannerStyle === "topbar"
+        ? "topbar"
+        : bannerStyle === "overlay"
+          ? "overlay"
+          : "card",
+    pwa_banner_color: typeof bannerColor === "string" ? bannerColor : null,
+    pwa_banner: (data as { pwa_banner?: { object_key: string } | null }).pwa_banner ?? null,
+    pwa_banner_video:
+      (data as { pwa_banner_video?: { object_key: string } | null }).pwa_banner_video ?? null,
   };
 }
 

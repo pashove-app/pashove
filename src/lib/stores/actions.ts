@@ -207,6 +207,10 @@ export async function saveStoreSettingsAction(
     codEnabled: field(formData, "codEnabled") === "on" ? "1" : "0",
     chatEnabled: field(formData, "chatEnabled") === "on" ? "1" : "0",
     mobileAppEnabled: field(formData, "mobileAppEnabled") === "on" ? "1" : "0",
+    pwaBannerStyle: field(formData, "pwaBannerStyle") || "card",
+    pwaBannerColor: field(formData, "pwaBannerColor"),
+    pwaBannerMediaId: field(formData, "pwaBannerMediaId"),
+    pwaBannerVideoMediaId: field(formData, "pwaBannerVideoMediaId"),
   });
 
   if (!parsed.success) {
@@ -225,6 +229,8 @@ export async function saveStoreSettingsAction(
 
   const logoMediaId = parsed.data.logoMediaId || null;
   const bannerMediaId = parsed.data.bannerMediaId || null;
+  const pwaBannerMediaId = parsed.data.pwaBannerMediaId || null;
+  const pwaBannerVideoMediaId = parsed.data.pwaBannerVideoMediaId || null;
   const storeAddress = blankToNull(parsed.data.storeAddress);
 
   // On ne relance le géocodage que si l'adresse a changé : une sauvegarde de
@@ -278,15 +284,27 @@ export async function saveStoreSettingsAction(
       cod_enabled: parsed.data.codEnabled === "1",
       chat_enabled: parsed.data.chatEnabled === "1",
       pwa_enabled: parsed.data.mobileAppEnabled === "1",
+      pwa_banner_style: parsed.data.pwaBannerStyle,
+      pwa_banner_color: blankToNull(parsed.data.pwaBannerColor),
+      pwa_banner_media_id: pwaBannerMediaId,
+      pwa_banner_video_media_id: pwaBannerVideoMediaId,
     })
     .eq("id", store.id);
 
   if (error) return { status: "error", messageKey: "serverError" };
 
   // Une image remplacée ou retirée ne doit pas rester dans le bucket.
-  const replaced = [store.logo_media_id, store.banner_media_id].filter(
-    (id): id is string => Boolean(id) && id !== logoMediaId && id !== bannerMediaId,
+  const kept = new Set(
+    [logoMediaId, bannerMediaId, pwaBannerMediaId, pwaBannerVideoMediaId].filter(
+      Boolean,
+    ),
   );
+  const replaced = [
+    store.logo_media_id,
+    store.banner_media_id,
+    store.pwa_banner_media_id,
+    store.pwa_banner_video_media_id,
+  ].filter((id): id is string => Boolean(id) && !kept.has(id));
 
   for (const id of replaced) {
     await deleteMediaAsset(supabase, id);

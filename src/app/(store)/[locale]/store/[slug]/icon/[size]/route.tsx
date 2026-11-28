@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { loadStorefront } from "@/lib/storefront/queries";
 import { getPublicThemeDocument } from "@/lib/theme-editor/queries";
 import { activePalette } from "@/components/theme-renderer/style";
+import { publicUrl } from "@/lib/r2/media";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +16,29 @@ function initialsOf(name: string): string {
   return value || "P";
 }
 
+async function imageDataUri(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(4500),
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const type = response.headers.get("content-type") ?? "image/png";
+    if (!/^image\/(png|jpe?g|webp)$/i.test(type)) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > 2_500_000) return null;
+    return `data:${type};base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Icône PWA de la boutique, générée à la volée.
  *
- * Aucun fichier à téléverser : les initiales, la couleur de la marque et le
- * contraste viennent du thème publié. Les tailles 180/192/512 couvrent iOS,
- * Android et le masque adaptatif.
+ * Le logo du marchand est repris s'il existe (composé sur la couleur de la
+ * marque), sinon les initiales. Les tailles 180/192/512 couvrent iOS, Android
+ * et le masque adaptatif.
  */
 export async function GET(
   request: Request,
@@ -42,7 +60,14 @@ export async function GET(
   const background = palette?.buttonBg || palette?.accent || "#2F5CFF";
   const foreground = palette?.buttonText || "#FFFFFF";
   const initials = initialsOf(store.name);
-  const padding = maskable ? Math.round(px * 0.18) : Math.round(px * 0.08);
+
+  const logoSource =
+    (store.logo ? publicUrl(store.logo.object_key) : "") ||
+    document?.document.settings.logoUrl ||
+    "";
+  const logo = logoSource ? await imageDataUri(logoSource) : null;
+
+  const padding = maskable ? Math.round(px * 0.18) : Math.round(px * 0.1);
 
   return new ImageResponse(
     (
@@ -58,22 +83,34 @@ export async function GET(
           padding,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "100%",
-            height: "100%",
-            borderRadius: maskable ? 0 : px * 0.22,
-            fontSize: px * 0.38,
-            fontWeight: 800,
-            letterSpacing: "-0.04em",
-            fontFamily: "sans-serif",
-          }}
-        >
-          {initials}
-        </div>
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={logo}
+            alt=""
+            style={{
+              maxWidth: "100%",
+              maxHeight: "100%",
+              objectFit: "contain",
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "100%",
+              height: "100%",
+              fontSize: px * 0.38,
+              fontWeight: 800,
+              letterSpacing: "-0.04em",
+              fontFamily: "sans-serif",
+            }}
+          >
+            {initials}
+          </div>
+        )}
       </div>
     ),
     {

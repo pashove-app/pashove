@@ -117,6 +117,19 @@ export const storeSettingsSchema = z.object({
   codEnabled: z.enum(["1", "0"], { message: "serverError" }),
   chatEnabled: z.enum(["1", "0"], { message: "serverError" }),
   mobileAppEnabled: z.enum(["1", "0"], { message: "serverError" }),
+  pwaBannerStyle: z.enum(["topbar", "card", "overlay"], {
+    message: "serverError",
+  }),
+  pwaBannerColor: z
+    .string()
+    .trim()
+    .max(20)
+    .refine(
+      (value) => value === "" || /^#[0-9a-f]{6}$/i.test(value),
+      "pwaColorInvalid",
+    ),
+  pwaBannerMediaId: optionalMediaId,
+  pwaBannerVideoMediaId: optionalMediaId,
 });
 
 /** Nombre maximal de caractères de l'identifiant, repris par le formulaire. */

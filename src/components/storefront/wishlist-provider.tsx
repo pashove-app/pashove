@@ -105,6 +105,8 @@ export function useWishlist() {
   );
 
   return {
+    ids,
+    count: ids.length,
     has: (productId: string) => ids.includes(productId),
     toggle: (productId: string) => toggle(key, productId),
   };

@@ -172,6 +172,7 @@ export function defaultSettings(
     currencyShowCode: false,
     currencySymbolPosition: "after",
     currencyThousands: "space",
+    mobileTabBar: true,
     cartType: "drawer",
     cartShowVendor: false,
     cartNote: true,

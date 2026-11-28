@@ -905,6 +905,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
     case "hero": {
       const mobile = flags.device === "mobile";
       const primary =
+        context.bannerUrl ||
         (mobile ? text(section, "mobileImageUrl", context) : "") ||
         imageOf(section, context);
       const second = bool(section, "showSecondImage", true)
@@ -1088,7 +1089,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
     }
 
     case "image-banner": {
-      const image = imageOf(section, context);
+      const image = context.bannerUrl || imageOf(section, context);
       const overlay = bool(section, "overlay", true);
       const opacity = num(section, "overlayOpacity", 45) / 100;
       const position = text(section, "contentPosition", context, "left");

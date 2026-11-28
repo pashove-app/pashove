@@ -358,11 +358,14 @@ export function StorefrontChat({
   locale,
   labels,
   localeTag,
+  lifted = false,
 }: {
   slug: string;
   locale: Locale;
   labels: Labels;
   localeTag: string;
+  /** Remonte la bulle au-dessus de la barre de navigation mobile. */
+  lifted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<ChatSession | null>(null);
@@ -385,7 +388,10 @@ export function StorefrontChat({
         onClick={() => void start()}
         aria-label={labels.openChat}
         title={labels.openChat}
-        className="fixed bottom-5 end-5 z-[70] flex h-14 w-14 items-center justify-center rounded-full bg-brand-500 text-white shadow-[0_18px_40px_-12px_rgba(37,99,235,0.65)] transition-transform hover:scale-105 active:scale-95"
+        className={cn(
+          "fixed end-5 z-[70] flex h-14 w-14 items-center justify-center rounded-full bg-brand-500 text-white shadow-[0_18px_40px_-12px_rgba(37,99,235,0.65)] transition-transform hover:scale-105 active:scale-95",
+          lifted ? "bottom-[5.75rem] sm:bottom-5" : "bottom-5",
+        )}
       >
         <Icon path={icons.chat} className="h-6 w-6" strokeWidth={1.8} />
       </button>

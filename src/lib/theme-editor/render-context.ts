@@ -140,6 +140,7 @@ export function buildStoreRenderContext(input: {
     country: store.country,
     description: store.description ?? store.hero_subtitle ?? null,
     logoUrl: store.logo ? publicUrl(store.logo.object_key) : null,
+    bannerUrl: store.banner ? publicUrl(store.banner.object_key) : null,
     contactEmail: store.contact_email,
     contactPhone: store.contact_phone,
     codEnabled: store.cod_enabled,

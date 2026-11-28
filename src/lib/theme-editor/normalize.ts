@@ -236,6 +236,7 @@ export function normalizeSettings(value: unknown): ThemeSettings {
       raw.currencyThousands === "comma" || raw.currencyThousands === "dot"
         ? raw.currencyThousands
         : "space",
+    mobileTabBar: asBoolean(raw.mobileTabBar, true),
     cartType:
       raw.cartType === "page" || raw.cartType === "popup" ? raw.cartType : "drawer",
     cartShowVendor: asBoolean(raw.cartShowVendor, false),

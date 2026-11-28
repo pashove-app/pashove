@@ -12,7 +12,12 @@ import type { PublicStore } from "@/lib/storefront/queries";
 import { AffiliateClickTracker } from "@/components/affiliates/click-tracker";
 import { StorefrontChat } from "@/components/messages/chat-widget";
 import { StoreInstallPrompt } from "@/components/storefront/install-prompt";
+import { MobileTabBar } from "@/components/storefront/mobile-tab-bar";
+import { activePalette } from "@/components/theme-renderer/style";
+import { getPublicThemeDocument } from "@/lib/theme-editor/queries";
 import { getPublicStoreTheme } from "@/lib/theme/queries";
+import { isLight } from "@/lib/theme/color";
+import { cn } from "@/lib/cn";
 import { themeStyle } from "@/lib/theme/style";
 import { ThemeScope } from "@/components/theme/theme-scope";
 import { POLICY_PAGES, policyUrlSlug, type PolicySlug } from "@/lib/policies/pages";
@@ -33,15 +38,45 @@ export async function StorefrontShell({
   /** Un thème publié dessine son propre pied de page. */
   hideFooter?: boolean;
 }) {
-  const [policySlugs, theme] = await Promise.all([
+  const [policySlugs, theme, themeDocument] = await Promise.all([
     listPublishedPolicySlugs(store.id),
     getPublicStoreTheme(store.slug),
+    getPublicThemeDocument(store.slug),
   ]);
 
   const style = themeStyle(theme);
+  const palette = themeDocument
+    ? activePalette(themeDocument.document.settings)
+    : null;
+  const tabBarEnabled =
+    themeDocument?.document.settings.mobileTabBar !== false;
+  const barColors = palette
+    ? {
+        background: palette.background,
+        text: palette.text,
+        muted: palette.muted,
+        accent: palette.buttonBg,
+        accentText: palette.buttonText,
+        border: palette.border,
+      }
+    : {
+        background: theme.surfaceColor,
+        text: theme.foregroundColor,
+        muted: theme.foregroundColor,
+        accent: theme.accentColor,
+        accentText: isLight(theme.accentColor) ? "#071226" : "#FFFFFF",
+        border: theme.foregroundColor,
+      };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg" style={style}>
+    <div
+      className={cn(
+        "flex min-h-dvh flex-col bg-bg",
+        tabBarEnabled &&
+          "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0",
+      )}
+      style={style}
+    >
       <ThemeScope style={style} />
       <AffiliateClickTracker />
       <div className="flex-1">{children}</div>
@@ -59,6 +94,7 @@ export async function StorefrontShell({
           locale={locale}
           labels={t.messages}
           localeTag={LOCALE_META[locale].tag}
+          lifted={tabBarEnabled}
         />
       ) : null}
       {store.pwa_enabled ? (
@@ -66,12 +102,44 @@ export async function StorefrontShell({
           slug={store.slug}
           locale={locale}
           storeName={store.name}
+          style={store.pwa_banner_style}
+          backgroundColor={store.pwa_banner_color}
+          backgroundImage={
+            store.pwa_banner ? publicUrl(store.pwa_banner.object_key) : null
+          }
+          backgroundVideo={
+            store.pwa_banner_video
+              ? publicUrl(store.pwa_banner_video.object_key)
+              : null
+          }
+          brandColor={palette?.buttonBg ?? theme.accentColor}
+          logoUrl={
+            store.logo
+              ? publicUrl(store.logo.object_key)
+              : themeDocument?.document.settings.logoUrl || null
+          }
+          raised={tabBarEnabled}
           labels={{
             title: t.storefront.appInstallTitle,
             text: t.storefront.appInstallText,
             button: t.storefront.appInstallButton,
             iosText: t.storefront.appInstallIos,
+            androidText: t.storefront.appInstallAndroid,
             close: t.storefront.appInstallClose,
+          }}
+        />
+      ) : null}
+      {tabBarEnabled ? (
+        <MobileTabBar
+          slug={store.slug}
+          locale={locale}
+          colors={barColors}
+          labels={{
+            home: t.storefront.tabHome,
+            search: t.storefront.tabSearch,
+            cart: t.storefront.tabCart,
+            account: t.storefront.tabAccount,
+            wishlist: t.storefront.tabWishlist,
           }}
         />
       ) : null}

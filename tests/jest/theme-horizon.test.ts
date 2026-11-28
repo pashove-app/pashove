@@ -40,6 +40,11 @@ describe("thème Pashove Horizon", () => {
     expect(marquee?.settings.speed).toBeGreaterThan(0);
   });
 
+  it("active la barre de navigation mobile et la conserve à la normalisation", () => {
+    expect(document.settings.mobileTabBar).toBe(true);
+    expect(normalizeDocument(document)?.settings.mobileTabBar).toBe(true);
+  });
+
   it("prévoit les onze modèles de page", () => {
     expect(document.templates).toHaveLength(11);
   });

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useId, useRef, useState } from "react";
 import { Icon, icons, Spinner } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { uploadWithPresign } from "@/lib/media/upload-client";
+import { normalizeImageFile, uploadWithPresign, UploadError } from "@/lib/media/upload-client";
 import { MAX_IMAGE_BYTES } from "@/lib/r2/media";
 
 export type GalleryItem = { id: string; url: string };
@@ -18,6 +18,7 @@ export type GalleryLabels = {
   errorType: string;
   errorSize: string;
   errorUpload: string;
+  errorHeic?: string;
 };
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/avif"];
@@ -51,8 +52,20 @@ export function MediaGalleryField({
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
 
-  async function handleFile(file: File) {
+  async function handleFile(raw: File) {
     setError(null);
+
+    let file = raw;
+    try {
+      file = await normalizeImageFile(raw);
+    } catch (cause) {
+      setError(
+        cause instanceof UploadError && cause.code === "heic_unsupported"
+          ? labels.errorHeic ?? labels.errorType
+          : labels.errorType,
+      );
+      return;
+    }
 
     if (!ACCEPTED.includes(file.type)) {
       setError(labels.errorType);
@@ -173,7 +186,7 @@ export function MediaGalleryField({
         ref={inputRef}
         id={inputId}
         type="file"
-        accept={ACCEPTED.join(",")}
+        accept="image/*,image/heic,image/heif"
         className="sr-only"
         onChange={(event) => {
           const file = event.target.files?.[0];

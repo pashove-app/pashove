@@ -3,7 +3,9 @@ import { isStorageConfigured, signUpload } from "@/lib/r2/client";
 import {
   isAllowedFileType,
   isAllowedImageType,
+  isAllowedVideoType,
   isFileKind,
+  isVideoKind,
   isMediaKind,
   isPrivateKind,
   maxBytesFor,
@@ -44,6 +46,10 @@ export async function POST(request: Request) {
   // compilateur de savoir que `contentType` est bien une chaîne ensuite.
   if (isFileKind(kind)) {
     if (!isAllowedFileType(contentType)) {
+      return NextResponse.json({ error: "type_not_allowed" }, { status: 415 });
+    }
+  } else if (isVideoKind(kind)) {
+    if (!isAllowedVideoType(contentType)) {
       return NextResponse.json({ error: "type_not_allowed" }, { status: 415 });
     }
   } else if (!isAllowedImageType(contentType)) {

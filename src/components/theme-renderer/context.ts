@@ -76,6 +76,7 @@ export type ThemeRenderContext = {
   country: string;
   description: string | null;
   logoUrl: string | null;
+  bannerUrl?: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
   codEnabled: boolean;

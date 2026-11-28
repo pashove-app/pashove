@@ -61,7 +61,6 @@ export const RESERVED_SUBDOMAINS = new Set([
   "staging",
   "preview",
   "test",
-  "demo",
   "pashove",
 ]);
 

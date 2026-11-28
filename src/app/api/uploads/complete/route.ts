@@ -3,7 +3,9 @@ import { inspectObject, isStorageConfigured } from "@/lib/r2/client";
 import {
   isAllowedFileType,
   isAllowedImageType,
+  isAllowedVideoType,
   isFileKind,
+  isVideoKind,
   isPrivateKind,
   maxBytesFor,
   parseObjectKey,
@@ -66,7 +68,9 @@ export async function POST(request: Request) {
 
   const accepted = fileKind
     ? isAllowedFileType(object.contentType)
-    : isAllowedImageType(object.contentType);
+    : isVideoKind(parsed.kind)
+      ? isAllowedVideoType(object.contentType)
+      : isAllowedImageType(object.contentType);
 
   if (!accepted) {
     return NextResponse.json({ error: "type_not_allowed" }, { status: 415 });

@@ -14,7 +14,14 @@ const HAS_EXTENSION = /\.[^/]+$/;
  * l'application installée reste dans le périmètre du domaine. Le proxy les
  * réécrit vers la route interne de la boutique.
  */
-const BRANDED_PWA_ASSET = new Set(["/manifest.webmanifest", "/sw.js"]);
+const BRANDED_PWA_ASSET = new Map<string, string>([
+  ["/manifest.webmanifest", "/manifest.webmanifest"],
+  ["/sw.js", "/sw.js"],
+  ["/icon-192.png", "/icon/192"],
+  ["/icon-512.png", "/icon/512"],
+  ["/icon-maskable-512.png", "/icon/512?maskable=1"],
+  ["/apple-touch-icon.png", "/icon/180"],
+]);
 
 const LOCALE_COOKIE = "pashove_locale";
 
@@ -106,13 +113,12 @@ export async function proxy(request: NextRequest) {
   // de l'espace livreur ; `/manifest.webmanifest` n'existe pas et doit 404 au
   // lieu d'être capté par la route `[locale]`.
   if (!branded && BRANDED_PWA_ASSET.has(pathname)) {
-    if (pathname === "/manifest.webmanifest") {
-      return new NextResponse("Introuvable.", {
-        status: 404,
-        headers: { "content-type": "text/plain; charset=utf-8" },
-      });
-    }
-    return NextResponse.next();
+    // `/sw.js` reste le service worker de l'espace livreur sur la plateforme.
+    if (pathname === "/sw.js") return NextResponse.next();
+    return new NextResponse("Introuvable.", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
   }
 
   if (branded) {
@@ -174,9 +180,16 @@ export async function proxy(request: NextRequest) {
     headers.set("x-pashove-branded", "1");
     headers.set("x-pashove-store-slug", branded.slug);
 
-    url.pathname = `/${locale}/store/${branded.slug}${
-      pathname === "/" ? "" : pathname
-    }`;
+    const pwaTarget = BRANDED_PWA_ASSET.get(pathname);
+    if (pwaTarget) {
+      const [targetPath, targetQuery] = pwaTarget.split("?");
+      url.pathname = `/${locale}/store/${branded.slug}${targetPath}`;
+      if (targetQuery) url.search = `?${targetQuery}`;
+    } else {
+      url.pathname = `/${locale}/store/${branded.slug}${
+        pathname === "/" ? "" : pathname
+      }`;
+    }
 
     const response = NextResponse.rewrite(url, { request: { headers } });
     response.cookies.set(LOCALE_COOKIE, locale, {
@@ -260,5 +273,9 @@ export const config = {
     "/((?!api|_next|.*\\.[^/]+$).*)",
     "/manifest.webmanifest",
     "/sw.js",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/icon-maskable-512.png",
+    "/apple-touch-icon.png",
   ],
 };

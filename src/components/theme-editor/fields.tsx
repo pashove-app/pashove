@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type {
   FieldSchema,
   FieldTab,
@@ -20,6 +20,7 @@ import {
 import type { ThemeProductCard, ThemeCollectionCard, ThemeMetafieldOption } from "@/components/theme-editor/types";
 import { cn } from "@/lib/cn";
 import { Icon, icons, type IconKey } from "@/components/ui/primitives";
+import { MediaPicker } from "@/components/media/media-picker";
 
 export type EditorFieldContext = {
   storeId: string;
@@ -40,46 +41,6 @@ function inputClass() {
 }
 
 /* ------------------------------------------------------------------ *
- *  Upload d'image
- * ------------------------------------------------------------------ */
-
-async function uploadImage(file: File): Promise<string | null> {
-  const presign = await fetch("/api/uploads/presign", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      kind: "banner",
-      contentType: file.type,
-      size: file.size,
-    }),
-  });
-
-  if (!presign.ok) return null;
-  const signed = (await presign.json()) as {
-    uploadUrl?: string;
-    key?: string;
-    publicUrl?: string;
-  };
-  if (!signed.uploadUrl || !signed.key) return null;
-
-  const put = await fetch(signed.uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": file.type },
-    body: file,
-  });
-  if (!put.ok) return null;
-
-  const complete = await fetch("/api/uploads/complete", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ key: signed.key }),
-  });
-  if (!complete.ok) return null;
-
-  return signed.publicUrl ?? null;
-}
-
-/* ------------------------------------------------------------------ *
  *  Champ unitaire
  * ------------------------------------------------------------------ */
 
@@ -96,14 +57,11 @@ export function FieldControl({
   onChange: (value: SettingValue) => void;
   compact?: boolean;
 }) {
-  const [uploading, setUploading] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
   const [metaKey, setMetaKey] = useState("delai_livraison");
   const [metaValue, setMetaValue] = useState("Livraison sous 48 h");
   const [metaOwner, setMetaOwner] = useState<ThemeMetafieldOption["owner"]>("product");
   const [metaOwnerId, setMetaOwnerId] = useState(context.products[0]?.id ?? context.storeId);
-  const fileRef = useRef<HTMLInputElement | null>(null);
-
   const stringValue = typeof value === "string" ? value : "";
   const numberValue = typeof value === "number" ? value : Number(field.defaultValue ?? 0);
   const booleanValue = value === true;
@@ -245,7 +203,7 @@ export function FieldControl({
         </div>
       ) : null}
 
-      {field.type === "text" || field.type === "url" || field.type === "video" || field.type === "icon" ? (
+      {field.type === "text" || field.type === "url" || field.type === "icon" ? (
         <>
           <input
             className={inputClass()}
@@ -380,42 +338,21 @@ export function FieldControl({
       ) : null}
 
       {field.type === "image" ? (
-        <div className="grid gap-2">
-          {stringValue ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={stringValue} alt="" className="h-24 w-full rounded-xl border border-border object-cover" />
-          ) : null}
-          <div className="flex gap-2">
-            <input
-              className={inputClass()}
-              value={stringValue}
-              placeholder="https://… ou envoyer un fichier"
-              onChange={(event) => onChange(event.target.value)}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/avif"
-              className="hidden"
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                setUploading(true);
-                const url = await uploadImage(file);
-                setUploading(false);
-                if (url) onChange(url);
-              }}
-            />
-            <button
-              type="button"
-              className="h-10 shrink-0 rounded-xl border border-border px-3 text-[0.7rem] font-medium text-subtle hover:text-fg"
-              onClick={() => fileRef.current?.click()}
-              disabled={uploading}
-            >
-              {uploading ? "…" : "Envoyer"}
-            </button>
-          </div>
-        </div>
+        <MediaPicker
+          kind="image"
+          label={field.label}
+          value={stringValue}
+          onChange={onChange}
+        />
+      ) : null}
+
+      {field.type === "video" ? (
+        <MediaPicker
+          kind="video"
+          label={field.label}
+          value={stringValue}
+          onChange={onChange}
+        />
       ) : null}
 
       {field.key.toLowerCase().endsWith("productid") ? (
@@ -865,6 +802,10 @@ export function ThemeSettingsPanel({
           {localField({ key: "gridGapX", label: "Espacement horizontal des grilles", type: "range", tab: "layout", min: 0, max: 48, defaultValue: 20, unit: "px" }, "gridGapX")}
           {localField({ key: "gridGapY", label: "Espacement vertical des grilles", type: "range", tab: "layout", min: 0, max: 48, defaultValue: 28, unit: "px" }, "gridGapY")}
           {localField({ key: "pageMargin", label: "Marges générales", type: "range", tab: "layout", min: 0, max: 48, defaultValue: 20, unit: "px" }, "pageMargin")}
+          {localField({ key: "mobileTabBar", label: "Barre de navigation mobile", type: "toggle", tab: "layout", defaultValue: true }, "mobileTabBar")}
+          <p className="text-[0.68rem] leading-relaxed text-subtle">
+            Affiche en bas de l’écran mobile les raccourcis Accueil, Recherche, Panier, Compte et Favoris, avec les couleurs de la boutique.
+          </p>
         </div>
       );
 

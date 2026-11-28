@@ -49,6 +49,16 @@ export default async function StoreSettingsPage({
       ? { id: store.banner_media_id, url: publicUrl(store.banner.object_key) }
       : null;
 
+  const pwaBannerMedia =
+    store.pwa_banner && store.pwa_banner_media_id
+      ? { id: store.pwa_banner_media_id, url: publicUrl(store.pwa_banner.object_key) }
+      : null;
+
+  const pwaBannerVideoMedia =
+    store.pwa_banner_video && store.pwa_banner_video_media_id
+      ? { id: store.pwa_banner_video_media_id, url: publicUrl(store.pwa_banner_video.object_key) }
+      : null;
+
   return (
     <div className="mx-auto w-full max-w-2xl">
       <BackLink href={path(locale, "/app/settings")} label={t.settings.backToApp} />
@@ -64,6 +74,8 @@ export default async function StoreSettingsPage({
         store={store}
         logoMedia={logoMedia}
         bannerMedia={bannerMedia}
+        pwaBannerMedia={pwaBannerMedia}
+        pwaBannerVideoMedia={pwaBannerVideoMedia}
       />
     </div>
   );

@@ -12,6 +12,7 @@ export const MEDIA_KINDS = [
   "digital_file",
   "kyc_document",
   "chat_attachment",
+  "pwa_video",
 ] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
@@ -30,6 +31,12 @@ export const FILE_EXTENSIONS = {
   "audio/mpeg": "mp3",
 } as const;
 
+/** Vidéos publiques de vitrine : uniquement pour la bannière PWA. */
+export const VIDEO_EXTENSIONS = {
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+} as const;
+
 export const CHAT_EXTENSIONS = {
   ...IMAGE_EXTENSIONS,
   "video/mp4": "mp4",
@@ -39,6 +46,7 @@ export const CHAT_EXTENSIONS = {
 
 export type AllowedImageType = keyof typeof IMAGE_EXTENSIONS;
 export type AllowedFileType = keyof typeof FILE_EXTENSIONS;
+export type AllowedVideoType = keyof typeof VIDEO_EXTENSIONS;
 
 /** 5 Mo : une photo de produit. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -48,6 +56,9 @@ export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 /** 25 Mo : une photo ou une courte vidéo envoyée dans la messagerie. */
 export const MAX_CHAT_BYTES = 25 * 1024 * 1024;
+
+/** 20 Mo : une courte vidéo de fond pour la bannière d'installation. */
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
 /** Un fichier vendu ou un document KYC ne doit jamais être public. */
 export function isPrivateKind(kind: MediaKind): boolean {
@@ -63,12 +74,21 @@ export function isFileKind(kind: MediaKind): boolean {
   return kind === "digital_file";
 }
 
+/** La bannière PWA accepte une courte vidéo publique. */
+export function isVideoKind(kind: MediaKind): boolean {
+  return kind === "pwa_video";
+}
+
 export function isAllowedImageType(value: unknown): value is AllowedImageType {
   return typeof value === "string" && value in IMAGE_EXTENSIONS;
 }
 
 export function isAllowedFileType(value: unknown): value is AllowedFileType {
   return typeof value === "string" && value in FILE_EXTENSIONS;
+}
+
+export function isAllowedVideoType(value: unknown): value is AllowedVideoType {
+  return typeof value === "string" && value in VIDEO_EXTENSIONS;
 }
 
 export function isMediaKind(value: unknown): value is MediaKind {
@@ -78,17 +98,21 @@ export function isMediaKind(value: unknown): value is MediaKind {
 /** Taille maximale selon la nature de l'objet. */
 export function maxBytesFor(kind: MediaKind): number {
   if (kind === "chat_attachment") return MAX_CHAT_BYTES;
+  if (isVideoKind(kind)) return MAX_VIDEO_BYTES;
   return isFileKind(kind) ? MAX_FILE_BYTES : MAX_IMAGE_BYTES;
 }
 
 export function maxLabelFor(kind: MediaKind): string {
-  return isFileKind(kind) ? "100 Mo" : "5 Mo";
+  if (isFileKind(kind)) return "100 Mo";
+  if (isVideoKind(kind)) return "20 Mo";
+  return "5 Mo";
 }
 
 const ALL_EXTENSIONS: Record<string, string> = {
   ...IMAGE_EXTENSIONS,
   ...FILE_EXTENSIONS,
   ...CHAT_EXTENSIONS,
+  ...VIDEO_EXTENSIONS,
 };
 
 /**
@@ -107,7 +131,7 @@ export function buildObjectKey(
 }
 
 const KEY_PATTERN =
-  /^stores\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(logo|banner|product|digital_file|kyc_document|chat_attachment)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i;
+  /^stores\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(logo|banner|product|digital_file|kyc_document|chat_attachment|pwa_video)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i;
 
 /** Relit une clé et vérifie qu'elle respecte la forme attendue. */
 export function parseObjectKey(

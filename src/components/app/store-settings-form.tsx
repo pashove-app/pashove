@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { MediaUploader, type MediaValue } from "@/components/media/media-uploader";
-import { Checkbox, FormNotice, TextAreaField, TextField } from "@/components/ui/field";
+import { Checkbox, FormNotice, SelectField, TextAreaField, TextField } from "@/components/ui/field";
 import { buttonClass, Icon, icons, Spinner } from "@/components/ui/primitives";
 import type { SectionProps } from "@/components/ui/types";
 import { useFieldErrors } from "@/lib/forms/use-field-errors";
@@ -25,11 +25,16 @@ export function StoreSettingsForm({
   store,
   logoMedia,
   bannerMedia,
+  pwaBannerMedia,
+  pwaBannerVideoMedia,
 }: SectionProps & {
   store: Store;
   logoMedia: MediaValue;
   bannerMedia: MediaValue;
+  pwaBannerMedia: MediaValue;
+  pwaBannerVideoMedia: MediaValue;
 }) {
+  const [pwaColor, setPwaColor] = useState(store.pwa_banner_color ?? "");
   const [state, formAction, pending] = useActionState(
     saveStoreSettingsAction,
     INITIAL_STORE_SETTINGS_STATE,
@@ -167,6 +172,7 @@ export function StoreSettingsForm({
             drop: t.settings.uploadDrop,
             uploading: t.settings.uploadUploading,
             errorType: t.settings.uploadErrorType,
+            errorHeic: t.settings.uploadErrorHeic,
             errorSize: t.settings.uploadErrorSize,
             errorUpload: t.settings.uploadErrorUpload,
           }}
@@ -186,6 +192,7 @@ export function StoreSettingsForm({
             drop: t.settings.uploadDrop,
             uploading: t.settings.uploadUploading,
             errorType: t.settings.uploadErrorType,
+            errorHeic: t.settings.uploadErrorHeic,
             errorSize: t.settings.uploadErrorSize,
             errorUpload: t.settings.uploadErrorUpload,
           }}
@@ -245,6 +252,96 @@ export function StoreSettingsForm({
             {t.settings.appHelp}
           </p>
         </div>
+      </Card>
+
+      <Card title={t.settings.pwaTitle} text={t.settings.pwaText}>
+        <SelectField
+          name="pwaBannerStyle"
+          label={t.settings.pwaStyleLabel}
+          defaultValue={store.pwa_banner_style}
+        >
+          <option value="topbar">{t.settings.pwaStyleTopbar}</option>
+          <option value="card">{t.settings.pwaStyleCard}</option>
+          <option value="overlay">{t.settings.pwaStyleOverlay}</option>
+        </SelectField>
+
+        <div>
+          <p className="text-[0.8125rem] font-medium text-body">
+            {t.settings.pwaColorLabel}
+          </p>
+          <p className="mt-0.5 text-[0.75rem] text-subtle">
+            {t.settings.pwaColorHelp}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              type="color"
+              aria-label={t.settings.pwaColorLabel}
+              value={pwaColor || "#2F5CFF"}
+              onChange={(event) => setPwaColor(event.target.value)}
+              className="h-10 w-12 cursor-pointer rounded-lg border border-border bg-bg-soft p-1"
+            />
+            <input
+              name="pwaBannerColor"
+              value={pwaColor}
+              onChange={(event) => setPwaColor(event.target.value)}
+              placeholder="#2F5CFF"
+              dir="ltr"
+              className="h-10 w-32 rounded-xl border border-border bg-bg-soft px-3 text-[0.8125rem] text-fg outline-none focus:border-brand-500"
+            />
+            <button
+              type="button"
+              onClick={() => setPwaColor("")}
+              className="h-10 rounded-xl border border-border px-3 text-[0.75rem] font-medium text-subtle hover:text-fg"
+            >
+              {t.settings.pwaColorReset}
+            </button>
+          </div>
+          {fieldError("pwaBannerColor") ? (
+            <p role="alert" className="mt-1.5 text-[0.75rem] text-red-500">
+              {fieldError("pwaBannerColor")}
+            </p>
+          ) : null}
+        </div>
+
+        <MediaUploader
+          name="pwaBannerMediaId"
+          kind="banner"
+          label={t.settings.pwaImageLabel}
+          help={t.settings.pwaImageHelp}
+          initial={pwaBannerMedia}
+          wide
+          labels={{
+            choose: t.settings.uploadChoose,
+            replace: t.settings.uploadReplace,
+            remove: t.settings.uploadRemove,
+            drop: t.settings.uploadDrop,
+            uploading: t.settings.uploadUploading,
+            errorType: t.settings.uploadErrorType,
+            errorHeic: t.settings.uploadErrorHeic,
+            errorSize: t.settings.uploadErrorSize,
+            errorUpload: t.settings.uploadErrorUpload,
+          }}
+        />
+
+        <MediaUploader
+          name="pwaBannerVideoMediaId"
+          kind="pwa_video"
+          mode="video"
+          label={t.settings.pwaVideoLabel}
+          help={t.settings.pwaVideoHelp}
+          initial={pwaBannerVideoMedia}
+          wide
+          labels={{
+            choose: t.settings.uploadChoose,
+            replace: t.settings.uploadReplace,
+            remove: t.settings.uploadRemove,
+            drop: t.settings.uploadDrop,
+            uploading: t.settings.uploadUploading,
+            errorType: t.settings.uploadErrorType,
+            errorSize: t.settings.uploadErrorSize,
+            errorUpload: t.settings.uploadErrorUpload,
+          }}
+        />
       </Card>
 
       {state.status === "unconfigured" ? (

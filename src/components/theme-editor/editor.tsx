@@ -26,6 +26,7 @@ import { formatMoney } from "@/lib/money";
 import { paymentMethodsForCountry } from "@/lib/theme-editor/render-context";
 import { PREVIEW_MARKETS, previewMarketConfig } from "@/lib/theme-editor/markets";
 import { Icon, icons, type IconKey } from "@/components/ui/primitives";
+import { activePalette } from "@/components/theme-renderer/style";
 import type { Locale } from "@/i18n/config";
 import type {
   ThemeAssignment,
@@ -2529,6 +2530,103 @@ function BlockMenu({
  *  Aperçu
  * ------------------------------------------------------------------ */
 
+function MobileTabPreview({
+  document,
+  scale,
+}: {
+  document: ThemeDocument;
+  scale: number;
+}) {
+  const palette = activePalette(document.settings);
+  const items = [
+    { key: "home", label: "Accueil", icon: icons.home },
+    { key: "search", label: "Recherche", icon: icons.search },
+    { key: "cart", label: "Panier", icon: icons.bag, badge: 2 },
+    { key: "account", label: "Compte", icon: icons.user },
+    { key: "wishlist", label: "Favoris", icon: icons.heart, badge: 1 },
+  ];
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: 390,
+        transform: `scale(${scale})`,
+        transformOrigin: "bottom left",
+        pointerEvents: "none",
+      }}
+    >
+      <div style={{ margin: "0 12px 12px" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 4,
+            padding: 8,
+            borderRadius: 26,
+            border: `1px solid ${palette.border}`,
+            background: palette.background,
+            boxShadow: "0 12px 40px -16px rgb(0 0 0 / 0.45)",
+          }}
+        >
+          {items.map((item) => {
+            const active = item.key === "home";
+            return (
+              <span
+                key={item.key}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  height: 44,
+                  paddingInline: active ? 14 : 0,
+                  width: active ? undefined : 44,
+                  borderRadius: 999,
+                  background: active
+                    ? `color-mix(in srgb, ${palette.buttonBg} 16%, transparent)`
+                    : "transparent",
+                  color: active ? palette.buttonBg : palette.muted,
+                  position: "relative",
+                }}
+              >
+                <Icon path={item.icon} className="h-[19px] w-[19px]" strokeWidth={1.9} />
+                {active ? <span style={{ fontSize: 10.5, fontWeight: 600 }}>{item.label}</span> : null}
+                {item.badge ? (
+                  <span
+                    style={{
+                      position: "absolute",
+                      right: 4,
+                      top: 6,
+                      minWidth: 15,
+                      height: 15,
+                      display: "grid",
+                      placeItems: "center",
+                      borderRadius: 999,
+                      background: palette.buttonBg,
+                      color: palette.buttonText,
+                      fontSize: 8,
+                      fontWeight: 700,
+                      paddingInline: 3,
+                    }}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 function PreviewPane({
   document,
   context,
@@ -2593,7 +2691,7 @@ function PreviewPane({
       </div>
       <div ref={outerRef} className="flex justify-center">
         <div
-          className="overflow-hidden rounded-2xl border border-border bg-white"
+          className="relative overflow-hidden rounded-2xl border border-border bg-white"
           style={{ width: width * scale, maxWidth: "100%", height: Math.max(400, height * scale) }}
         >
         <div
@@ -2616,6 +2714,9 @@ function PreviewPane({
             }}
           />
         </div>
+          {device === "mobile" && document.settings.mobileTabBar ? (
+            <MobileTabPreview document={document} scale={scale} />
+          ) : null}
         </div>
       </div>
       <p className="px-1 text-center text-[0.6rem] text-faint">

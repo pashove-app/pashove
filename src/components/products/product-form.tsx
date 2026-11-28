@@ -240,6 +240,7 @@ export function ProductForm({
             primary: labels.galleryPrimary,
             uploading: t.settings.uploadUploading,
             errorType: t.settings.uploadErrorType,
+            errorHeic: t.settings.uploadErrorHeic,
             errorSize: t.settings.uploadErrorSize,
             errorUpload: t.settings.uploadErrorUpload,
           }}
@@ -266,6 +267,7 @@ export function ProductForm({
             drop: t.settings.uploadDrop,
             uploading: t.settings.uploadUploading,
             errorType: t.settings.uploadErrorType,
+            errorHeic: t.settings.uploadErrorHeic,
             errorSize: t.settings.uploadErrorSize,
             errorUpload: t.settings.uploadErrorUpload,
           }}

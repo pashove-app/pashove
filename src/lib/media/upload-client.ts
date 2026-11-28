@@ -32,7 +32,104 @@ const EXTENSION_TYPES: Record<string, string> = {
   zip: "application/zip",
   epub: "application/epub+zip",
   mp3: "audio/mpeg",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  heic: "image/heic",
+  heif: "image/heif",
 };
+
+const HEIC_TYPES = new Set([
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence",
+]);
+
+const MAX_IMAGE_EDGE = 2400;
+const MAX_RAW_IMAGE_BYTES = 4 * 1024 * 1024;
+
+function loadImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new UploadError("image_decode"));
+    };
+    image.src = url;
+  });
+}
+
+function canvasBlob(
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality: number,
+): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+/**
+ * Prépare une photo avant l'envoi.
+ *
+ * Les iPhone livrent souvent du HEIC, que ni le navigateur de bureau ni R2
+ * n'affichent : on le décode et on le réencode. Les photos trop grandes sont
+ * réduites, les logos PNG gardent leur transparence.
+ */
+export async function normalizeImageFile(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") && !HEIC_TYPES.has(file.type)) return file;
+
+  const heic = HEIC_TYPES.has(file.type) || file.type === "";
+
+  let image: HTMLImageElement;
+  try {
+    image = await loadImage(file);
+  } catch {
+    if (heic) throw new UploadError("heic_unsupported");
+    return file;
+  }
+
+  const largest = Math.max(image.naturalWidth, image.naturalHeight);
+  const needsResize = largest > MAX_IMAGE_EDGE;
+  const needsConvert = heic || file.size > MAX_RAW_IMAGE_BYTES;
+
+  if (!needsResize && !needsConvert) {
+    URL.revokeObjectURL(image.src);
+    return file;
+  }
+
+  const scale = needsResize ? MAX_IMAGE_EDGE / largest : 1;
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return file;
+
+  // Un fond blanc évite un logo transparent rendu en JPEG noir.
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, width, height);
+  URL.revokeObjectURL(image.src);
+
+  const keepAlpha = file.type === "image/png" || file.type === "image/webp";
+  const outputType = heic ? "image/jpeg" : keepAlpha ? "image/webp" : "image/jpeg";
+  const blob =
+    (await canvasBlob(canvas, outputType, outputType === "image/jpeg" ? 0.86 : 0.92)) ??
+    (await canvasBlob(canvas, "image/jpeg", 0.86));
+
+  if (!blob) return file;
+
+  const extension = blob.type === "image/webp" ? "webp" : "jpg";
+  const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+  return new File([blob], `${baseName}.${extension}`, {
+    type: blob.type,
+    lastModified: Date.now(),
+  });
+}
 
 export function fileContentType(file: File): string {
   if (file.type && file.type !== "application/octet-stream") return file.type;
@@ -67,7 +164,10 @@ export async function uploadWithPresign(
   await putFile(uploadUrl, file, contentType, onProgress);
 
   // Les dimensions ne concernent que les images.
-  const dimensions = kind === "digital_file" ? null : await readDimensions(file);
+  const dimensions =
+    kind === "digital_file" || kind === "pwa_video"
+      ? null
+      : await readDimensions(file);
 
   const complete = await fetch("/api/uploads/complete", {
     method: "POST",
