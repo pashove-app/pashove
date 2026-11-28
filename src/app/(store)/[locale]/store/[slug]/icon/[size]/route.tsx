@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { loadStorefront } from "@/lib/storefront/queries";
 import { getPublicThemeDocument } from "@/lib/theme-editor/queries";
 import { activePalette } from "@/components/theme-renderer/style";
@@ -16,7 +17,7 @@ function initialsOf(name: string): string {
   return value || "P";
 }
 
-async function imageDataUri(url: string): Promise<string | null> {
+async function imageDataUri(url: string, size: number): Promise<string | null> {
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(4500),
@@ -24,10 +25,18 @@ async function imageDataUri(url: string): Promise<string | null> {
     });
     if (!response.ok) return null;
     const type = response.headers.get("content-type") ?? "image/png";
-    if (!/^image\/(png|jpe?g|webp)$/i.test(type)) return null;
+    if (!type.startsWith("image/")) return null;
     const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length === 0 || bytes.length > 2_500_000) return null;
-    return `data:${type};base64,${bytes.toString("base64")}`;
+    if (bytes.length === 0 || bytes.length > 4_000_000) return null;
+
+    // Le logo peut être en WebP, AVIF ou JPEG : on le normalise en PNG avant
+    // de le composer, ce que l'image response accepte partout.
+    const png = await sharp(bytes)
+      .resize(size, size, { fit: "inside", withoutEnlargement: false })
+      .png()
+      .toBuffer();
+
+    return `data:image/png;base64,${png.toString("base64")}`;
   } catch {
     return null;
   }
@@ -65,7 +74,7 @@ export async function GET(
     (store.logo ? publicUrl(store.logo.object_key) : "") ||
     document?.document.settings.logoUrl ||
     "";
-  const logo = logoSource ? await imageDataUri(logoSource) : null;
+  const logo = logoSource ? await imageDataUri(logoSource, Math.round(px * 0.72)) : null;
 
   const padding = maskable ? Math.round(px * 0.18) : Math.round(px * 0.1);
 
