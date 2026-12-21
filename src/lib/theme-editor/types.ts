@@ -50,17 +50,33 @@ export type ThemePalette = {
   name: string;
 } & Record<ThemePaletteRole, string>;
 
+export type DynamicOwner = "product" | "collection" | "page" | "article" | "shop";
+
 export type MetafieldRef = {
   $metafield: {
-    owner: "product" | "collection" | "page" | "article" | "shop";
+    owner: DynamicOwner;
     namespace: string;
     key: string;
     fallback: string;
   };
 };
 
+/**
+ * Source dynamique : connecte un champ à une donnée réelle de la boutique
+ * (attribut d’un produit, d’une collection, d’une page, d’un article ou de la
+ * boutique). `attribute` vaut par exemple `title`, `description`, `price`,
+ * `image` ou `metafield:custom.delai_livraison`.
+ */
+export type DynamicSourceRef = {
+  $source: {
+    owner: DynamicOwner;
+    attribute: string;
+    fallback: string;
+  };
+};
+
 export type SettingScalar = string | number | boolean | null;
-export type SettingValue = SettingScalar | MetafieldRef;
+export type SettingValue = SettingScalar | MetafieldRef | DynamicSourceRef;
 
 export type ThemeBlockInstance = {
   id: string;
@@ -265,26 +281,64 @@ export const FIELD_TABS: { id: FieldTab; label: string }[] = [
 
 export type FieldOption = { value: string; label: string };
 
+/**
+ * Condition d’affichage d’un champ (`visibleIf`) évaluée sur les réglages
+ * courants de la section, du bloc ou du thème.
+ */
+export type FieldCondition = {
+  key: string;
+  equals?: string | number | boolean;
+  notEquals?: string | number | boolean;
+  in?: (string | number | boolean)[];
+  empty?: boolean;
+  notEmpty?: boolean;
+};
+
+export type FieldType =
+  | "text"
+  | "textarea"
+  | "number"
+  | "range"
+  | "toggle"
+  | "checkbox"
+  | "radio"
+  | "select"
+  | "color"
+  | "color_background"
+  | "color_palette"
+  | "color_scheme"
+  | "font_picker"
+  | "image"
+  | "image_picker"
+  | "video"
+  | "video_url"
+  | "url"
+  | "icon"
+  | "heading"
+  | "info"
+  | "paragraph"
+  | "css"
+  | "html"
+  | "liquid"
+  | "richtext"
+  | "inline_richtext"
+  | "text_alignment"
+  | "product"
+  | "product_list"
+  | "collection"
+  | "collection_list"
+  | "page"
+  | "blog"
+  | "article"
+  | "article_list"
+  | "link_list"
+  | "metafield"
+  | "palette";
+
 export type FieldSchema = {
   key: string;
   label: string;
-  type:
-    | "text"
-    | "textarea"
-    | "number"
-    | "range"
-    | "toggle"
-    | "select"
-    | "color"
-    | "image"
-    | "video"
-    | "url"
-    | "icon"
-    | "heading"
-    | "info"
-    | "css"
-    | "metafield"
-    | "palette";
+  type: FieldType;
   tab: FieldTab;
   placeholder?: string;
   help?: string;
@@ -296,6 +350,8 @@ export type FieldSchema = {
   /** Une valeur vide est autorisée (sinon le champ est obligatoire). */
   optional?: boolean;
   defaultValue?: SettingValue;
+  /** Le champ n’est affiché que si la condition est vraie. */
+  visibleIf?: FieldCondition;
 };
 
 export type BlockSchema = {

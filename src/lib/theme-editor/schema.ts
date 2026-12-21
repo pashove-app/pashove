@@ -170,12 +170,14 @@ const color = (
   label: string,
   tab: FieldSchema["tab"],
   defaultValue: string,
+  extra: Partial<FieldSchema> = {},
 ): FieldSchema => ({
   key,
   label,
   type: "color",
   tab,
   defaultValue,
+  ...extra,
 });
 
 export const COMMON_FIELDS: FieldSchema[] = [
@@ -183,6 +185,7 @@ export const COMMON_FIELDS: FieldSchema[] = [
   select("sectionHeight", "Hauteur de la section", "layout", HEIGHT_OPTIONS, "auto"),
   range("sectionHeightCustom", "Hauteur personnalisée", "layout", 120, 1000, 520, {
     unit: "px",
+    visibleIf: { key: "sectionHeight", equals: "custom" },
   }),
   select(
     "contentWidth",
@@ -292,21 +295,29 @@ export const COMMON_FIELDS: FieldSchema[] = [
   toggle("overlay", "Superposition sombre sur l’image", "colors", false),
   range("overlayOpacity", "Opacité de la superposition", "colors", 0, 100, 45, {
     unit: "%",
+    visibleIf: { key: "overlay", equals: true },
   }),
   toggle("gradient", "Dégradé de fond", "colors", false),
-  color("gradientFrom", "Dégradé — départ", "colors", ""),
-  color("gradientTo", "Dégradé — arrivée", "colors", ""),
-  select(
-    "gradientDirection",
-    "Direction du dégradé",
-    "colors",
-    [
-      { value: "to right", label: "Vers la droite" },
-      { value: "to bottom", label: "Vers le bas" },
-      { value: "135deg", label: "Diagonale" },
-    ],
-    "135deg",
-  ),
+  color("gradientFrom", "Dégradé — départ", "colors", "", {
+    visibleIf: { key: "gradient", equals: true },
+  }),
+  color("gradientTo", "Dégradé — arrivée", "colors", "", {
+    visibleIf: { key: "gradient", equals: true },
+  }),
+  {
+    ...select(
+      "gradientDirection",
+      "Direction du dégradé",
+      "colors",
+      [
+        { value: "to right", label: "Vers la droite" },
+        { value: "to bottom", label: "Vers le bas" },
+        { value: "135deg", label: "Diagonale" },
+      ],
+      "135deg",
+    ),
+    visibleIf: { key: "gradient", equals: true },
+  },
 
   // Espacements
   range("marginTop", "Marge supérieure", "spacing", 0, 160, 0, { unit: "px" }),
@@ -324,10 +335,6 @@ export const COMMON_FIELDS: FieldSchema[] = [
 
   // Bordures
   range("cornerRadius", "Rayon des coins", "borders", 0, 64, 16, { unit: "px" }),
-  range("borderWidth", "Épaisseur de la bordure", "borders", 0, 8, 0, {
-    unit: "px",
-  }),
-  color("sectionBorderColor", "Couleur de la bordure", "borders", ""),
   select(
     "borderStyle",
     "Style de la bordure",
@@ -340,28 +347,44 @@ export const COMMON_FIELDS: FieldSchema[] = [
     ],
     "none",
   ),
+  range("borderWidth", "Épaisseur de la bordure", "borders", 0, 8, 0, {
+    unit: "px",
+    visibleIf: { key: "borderStyle", notEquals: "none" },
+  }),
+  color("sectionBorderColor", "Couleur de la bordure", "borders", "", {
+    visibleIf: { key: "borderStyle", notEquals: "none" },
+  }),
   toggle("shadow", "Ombre", "borders", false),
-  range("shadowIntensity", "Intensité de l’ombre", "borders", 0, 40, 16),
-  color("shadowColor", "Couleur de l’ombre", "borders", "#000000"),
+  range("shadowIntensity", "Intensité de l’ombre", "borders", 0, 40, 16, {
+    visibleIf: { key: "shadow", equals: true },
+  }),
+  color("shadowColor", "Couleur de l’ombre", "borders", "#000000", {
+    visibleIf: { key: "shadow", equals: true },
+  }),
 
   // Effets
   toggle("animateOnScroll", "Révéler à l’apparition", "effects", false),
-  select(
-    "animationType",
-    "Animation d’apparition",
-    "effects",
-    [
-      { value: "fade", label: "Fondu" },
-      { value: "slide", label: "Glissement" },
-      { value: "zoom", label: "Zoom" },
-    ],
-    "fade",
-  ),
+  {
+    ...select(
+      "animationType",
+      "Animation d’apparition",
+      "effects",
+      [
+        { value: "fade", label: "Fondu" },
+        { value: "slide", label: "Glissement" },
+        { value: "zoom", label: "Zoom" },
+      ],
+      "fade",
+    ),
+    visibleIf: { key: "animateOnScroll", equals: true },
+  },
   range("animationDelay", "Délai d’animation", "effects", 0, 1000, 0, {
     unit: "ms",
+    visibleIf: { key: "animateOnScroll", equals: true },
   }),
   range("animationDuration", "Vitesse d’animation", "effects", 100, 2000, 500, {
     unit: "ms",
+    visibleIf: { key: "animateOnScroll", equals: true },
   }),
   select(
     "hoverEffect",
@@ -577,7 +600,7 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
     type: "product",
     label: "Produit",
     fields: [
-      { key: "productId", label: "Produit", type: "text", tab: "content", optional: true, defaultValue: "", help: "Sélectionne un produit dans l’aperçu." },
+      { key: "productId", label: "Produit", type: "product", tab: "content", optional: true, defaultValue: "" },
       text("heading", "Titre personnalisé"),
       toggle("showPrice", "Afficher le prix", "content", true),
       toggle("showVendor", "Afficher le fournisseur", "content", false),
@@ -587,7 +610,7 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
     type: "collection",
     label: "Collection",
     fields: [
-      { key: "collectionId", label: "Collection", type: "text", tab: "content", optional: true, defaultValue: "", help: "Sélectionne une collection dans l’aperçu." },
+      { key: "collectionId", label: "Collection", type: "collection", tab: "content", optional: true, defaultValue: "" },
       { key: "imageUrl", label: "Image", type: "image", tab: "media", optional: true, defaultValue: "" },
       text("heading", "Titre personnalisé"),
       area("text", "Description"),
@@ -663,7 +686,7 @@ export const SECTION_SCHEMAS: SectionSchema[] = [
     text("menuId", "Menu à afficher"),
     range("columns", "Colonnes", "layout", 2, 6, 4),
     { key: "imageUrl", label: "Image en vedette", type: "image", tab: "media", optional: true, defaultValue: "" },
-    text("featuredCollectionId", "Collection en vedette"),
+    { key: "featuredCollectionId", label: "Collection en vedette", type: "collection", tab: "content", optional: true, defaultValue: "" },
     text("featuredHeading", "Titre de la vedette"),
   ]),
   chrome("mobile-nav", "Barre de navigation mobile", "menu", "header", [
@@ -961,7 +984,7 @@ export const SECTION_SCHEMAS: SectionSchema[] = [
     category: "commerce",
     fields: [
       ...headingFields(),
-      { key: "collectionId", label: "Collection", type: "text", tab: "content", optional: true, defaultValue: "" },
+      { key: "collectionId", label: "Collection", type: "collection", tab: "content", optional: true, defaultValue: "" },
       range("productLimit", "Nombre de produits", "content", 2, 24, 8),
       text("buttonLabel", "Libellé du bouton"),
       text("buttonLink", "Lien du bouton"),
@@ -975,7 +998,7 @@ export const SECTION_SCHEMAS: SectionSchema[] = [
     category: "commerce",
     fields: [
       ...headingFields(),
-      { key: "productId", label: "Produit", type: "text", tab: "content", optional: true, defaultValue: "" },
+      { key: "productId", label: "Produit", type: "product", tab: "content", optional: true, defaultValue: "" },
       toggle("showPrice", "Afficher le prix", "content", true),
       toggle("showDescription", "Afficher la description", "content", true),
       toggle("showVariants", "Afficher les variantes", "content", true),
@@ -1135,7 +1158,10 @@ export const SECTION_SCHEMAS: SectionSchema[] = [
         ],
         "delay",
       ),
-      range("delay", "Délai", "content", 500, 30000, 4000, { unit: "ms" }),
+      range("delay", "Délai", "content", 500, 30000, 4000, {
+        unit: "ms",
+        visibleIf: { key: "trigger", equals: "delay" },
+      }),
     ],
   }),
   section({

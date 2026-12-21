@@ -19,5 +19,5 @@ export default async function LegacyEditorPage({
   const theme = data.themes[0];
   if (!theme) redirect(`/${locale}/app/themes`);
 
-  redirect(`/${locale}/app/themes/${theme.id}/editor`);
+  redirect(`/${locale}/app/themes/${theme.id}/studio`);
 }

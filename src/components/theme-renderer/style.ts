@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { SettingValue, ThemePalette, ThemeSectionInstance, ThemeSettings } from "@/lib/theme-editor/types";
 import { DEFAULT_PALETTES } from "@/lib/theme-editor/schema";
+import { resolveDynamicSource } from "@/lib/theme-editor/dynamic-sources";
 
 const FONTS: Record<string, string> = {
   sans: 'var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
@@ -39,6 +40,9 @@ export function settingString(
   if (value && typeof value === "object" && "$metafield" in value) {
     return value.$metafield.fallback;
   }
+  if (value && typeof value === "object" && "$source" in value) {
+    return value.$source.fallback;
+  }
   return fallback;
 }
 
@@ -75,6 +79,9 @@ export function resolveText(
       return typeof resolved === "string" ? resolved : JSON.stringify(resolved);
     }
     return ref.fallback;
+  }
+  if (value && typeof value === "object" && "$source" in value) {
+    return resolveDynamicSource(value.$source, metafields);
   }
   return settingString(settings, key, fallback);
 }

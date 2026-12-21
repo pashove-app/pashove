@@ -36,7 +36,7 @@ export function ThemeLibrary({
       if (!response.ok) throw new Error("create_failed");
       const payload = (await response.json()) as { data?: { id?: string } };
       if (!payload.data?.id) throw new Error("create_failed");
-      router.push(`/${locale}/app/themes/${payload.data.id}/editor`);
+      router.push(`/${locale}/app/themes/${payload.data.id}/studio`);
     } catch {
       setError("Impossible de créer le thème.");
       setBusy(false);
@@ -128,7 +128,7 @@ export function ThemeLibrary({
                 </div>
               </div>
               <div className="flex shrink-0 gap-1">
-                <Link href={`/${locale}/app/themes/${theme.id}/editor`} className="rounded-full bg-fg px-3 py-1.5 text-[0.68rem] font-semibold text-bg">Personnaliser</Link>
+                <Link href={`/${locale}/app/themes/${theme.id}/studio`} className="rounded-full bg-fg px-3 py-1.5 text-[0.68rem] font-semibold text-bg">Personnaliser</Link>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">

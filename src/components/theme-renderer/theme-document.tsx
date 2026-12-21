@@ -12,6 +12,7 @@ import type {
   ThemeSectionInstance,
 } from "@/lib/theme-editor/types";
 import type { ThemeRenderContext, ThemeRenderFlags } from "@/components/theme-renderer/context";
+import { buildBuiltinSourceMaps } from "@/lib/theme-editor/dynamic-sources";
 
 function passesAudience(section: ThemeSectionInstance, flags: ThemeRenderFlags): boolean {
   const loggedIn = flags.loggedIn === true;
@@ -102,6 +103,36 @@ export function ThemeDocumentRenderer({
 
   const device = flags.device ?? viewportDevice;
   const renderFlags: ThemeRenderFlags = { ...flags, device };
+
+  // Sources dynamiques : les attributs réels (titre, prix, description…) sont
+  // ajoutés aux cartes de méta-données, sans écraser les méta-champs réels.
+  const builtinSources = buildBuiltinSourceMaps({
+    storeName: context.storeName,
+    description: context.description,
+    contactEmail: context.contactEmail,
+    contactPhone: context.contactPhone,
+    currency: context.currency,
+    country: context.country,
+    homePath: context.homePath,
+    product: context.product,
+    productImages: context.productImages,
+    collection: context.collection,
+    page: context.page,
+    article: context.article,
+  });
+  const sourceContext: ThemeRenderContext = {
+    ...context,
+    metafields: {
+      shop: { ...builtinSources.shop, ...(context.metafields?.shop ?? {}) },
+      product: { ...builtinSources.product, ...(context.metafields?.product ?? {}) },
+      collection: {
+        ...builtinSources.collection,
+        ...(context.metafields?.collection ?? {}),
+      },
+      page: { ...builtinSources.page, ...(context.metafields?.page ?? {}) },
+      article: { ...builtinSources.article, ...(context.metafields?.article ?? {}) },
+    },
+  };
   const template =
     document.templates.find((entry) => entry.id === templateId) ??
     document.templates.find((entry) => entry.type === templateId) ??
@@ -132,7 +163,7 @@ export function ThemeDocumentRenderer({
         <div data-chrome="header">
           {visible(document.header).map((section) => (
             <RevealWrapper key={section.id} section={section} editable={flags.editable}>
-              <SectionRenderer section={section} settings={settings} context={context} flags={renderFlags} />
+              <SectionRenderer section={section} settings={settings} context={sourceContext} flags={renderFlags} />
             </RevealWrapper>
           ))}
         </div>
@@ -144,7 +175,7 @@ export function ThemeDocumentRenderer({
           const sectionNode = (section: ThemeSectionInstance) => (
             <div key={section.id} className="relative" data-theme-section={section.id}>
               <RevealWrapper section={section} editable={flags.editable}>
-                <SectionRenderer section={section} settings={settings} context={context} flags={renderFlags} />
+                <SectionRenderer section={section} settings={settings} context={sourceContext} flags={renderFlags} />
               </RevealWrapper>
               {flags.editable && flags.onAddSection ? (
                 <button
@@ -196,15 +227,15 @@ export function ThemeDocumentRenderer({
         <footer data-chrome="footer" style={{ borderTop: "1px solid var(--t-border)" }}>
           {visible(document.footer).map((section) => (
             <RevealWrapper key={section.id} section={section} editable={flags.editable}>
-              <SectionRenderer section={section} settings={settings} context={context} flags={renderFlags} />
+              <SectionRenderer section={section} settings={settings} context={sourceContext} flags={renderFlags} />
             </RevealWrapper>
           ))}
         </footer>
       ) : null}
 
-      {context.appEmbeds && context.appEmbeds.length > 0 ? (
+      {sourceContext.appEmbeds && sourceContext.appEmbeds.length > 0 ? (
         <div data-app-embeds aria-hidden={flags.editable ? "true" : undefined}>
-          {context.appEmbeds.map((embed) => (
+          {sourceContext.appEmbeds.map((embed) => (
             <div key={embed.appId} className="fixed bottom-4 left-4 z-[60] rounded-full bg-black/80 px-4 py-2 text-xs font-medium text-white shadow-lg">
               {embed.name}
             </div>

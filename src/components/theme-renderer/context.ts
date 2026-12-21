@@ -46,6 +46,8 @@ export type ThemePostCard = {
 export type ThemePageData = {
   title: string;
   content: string;
+  slug?: string;
+  excerpt?: string | null;
   imageUrl?: string | null;
   publishedAt?: string | null;
   author?: string | null;
@@ -90,6 +92,7 @@ export type ThemeRenderContext = {
   serviceSlots?: ServiceSlot[];
   collection?: {
     name: string;
+    slug?: string;
     description: string | null;
     imageUrl: string | null;
     products: ThemeProductCard[];

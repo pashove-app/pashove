@@ -61,6 +61,15 @@ function text(
   return resolveText(section.settings, key, context.metafields, fallback);
 }
 
+function blockText(
+  block: ThemeBlockInstance,
+  key: string,
+  context: ThemeRenderContext,
+  fallback = "",
+): string {
+  return resolveText(block.settings, key, context.metafields, fallback);
+}
+
 function num(section: ThemeSectionInstance, key: string, fallback: number): number {
   return settingNumber(section.settings, key, fallback);
 }
@@ -117,6 +126,8 @@ function BlockSlot({
   return (
     <div
       className={cn("relative", className)}
+      data-theme-block={block.id}
+      data-block-type={block.type}
       style={{
         ...style,
         outline: selected ? "2px solid #2F5CFF" : undefined,
@@ -135,6 +146,14 @@ function BlockSlot({
             flags.onSelectBlock?.(section.id, block.id);
           }}
         />
+      ) : null}
+      {selected && flags.editable ? (
+        <span
+          className="absolute -top-2 left-2 z-30 rounded-md bg-[#2F5CFF] px-1.5 py-0.5 text-[9px] font-semibold text-white"
+          style={{ pointerEvents: "none" }}
+        >
+          {block.name || block.type}
+        </span>
       ) : null}
     </div>
   );
@@ -538,7 +557,7 @@ function Countdown({ section }: { section: ThemeSectionInstance }) {
   );
 }
 
-function Gallery({ section, flags }: SectionProps) {
+function Gallery({ section, context, flags }: SectionProps) {
   const images = visibleBlocks(section);
   const [lightbox, setLightbox] = useState<string | null>(null);
   return (
@@ -550,13 +569,13 @@ function Gallery({ section, flags }: SectionProps) {
               type="button"
               className="block w-full overflow-hidden"
               style={{ borderRadius: "var(--s-radius, var(--t-radius))" }}
-              onClick={() => bool(section, "lightbox", true) && setLightbox(settingString(block.settings, "imageUrl"))}
+              onClick={() => bool(section, "lightbox", true) && setLightbox(blockText(block, "imageUrl", context))}
             >
               <SmartImage
-                src={settingString(block.settings, "imageUrl") || null}
-                alt={settingString(block.settings, "alt")}
-                ratio={settingString(block.settings, "imageRatio", "1:1")}
-                fit={settingString(block.settings, "imageFit", "cover") as "cover" | "contain" | "fill"}
+                src={blockText(block, "imageUrl", context) || null}
+                alt={blockText(block, "alt", context)}
+                ratio={blockText(block, "imageRatio", context, "1:1")}
+                fit={blockText(block, "imageFit", context, "cover") as "cover" | "contain" | "fill"}
               />
             </button>
           </BlockSlot>
@@ -841,12 +860,12 @@ function collectionCards(section: ThemeSectionInstance, context: ThemeRenderCont
     return (
       <div style={grid(cols, num(section, "columnGap", 20))}>
         {blocks.map((block) => {
-          const id = settingString(block.settings, "collectionId");
+          const id = blockText(block, "collectionId", context);
           const collection = context.collections.find((entry) => entry.id === id) ?? context.collections[0];
           if (!collection) return null;
           return (
             <BlockSlot key={block.id} section={section} block={block} flags={flags}>
-              <CollectionCardView collection={{ ...collection, name: settingString(block.settings, "heading") || collection.name }} context={context} settings={settings} />
+              <CollectionCardView collection={{ ...collection, name: blockText(block, "heading", context) || collection.name }} context={context} settings={settings} />
             </BlockSlot>
           );
         })}
@@ -1166,7 +1185,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
           <div style={{ ...grid(layout === "2" ? 2 : layout === "4" ? 2 : 3, num(section, "columnGap", 12)), marginTop: 20 }}>
             {blocks.map((block, index) => (
               <BlockSlot key={block.id} section={section} block={block} flags={flags} style={layout === "mosaic" && index === 0 ? { gridColumn: "span 2" } : undefined}>
-                <SmartImage src={settingString(block.settings, "imageUrl") || null} alt={settingString(block.settings, "alt")} ratio={index === 0 ? "16:9" : "1:1"} radius={num(section, "cornerRadius", settings.mediaRadius)} />
+                <SmartImage src={blockText(block, "imageUrl", context) || null} alt={blockText(block, "alt", context)} ratio={index === 0 ? "16:9" : "1:1"} radius={num(section, "cornerRadius", settings.mediaRadius)} />
               </BlockSlot>
             ))}
           </div>
@@ -1213,19 +1232,19 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
             {blocks.map((block) => (
               <BlockSlot key={block.id} section={section} block={block} flags={flags}>
                 <Card style={{ height: "100%" }}>
-                  {settingString(block.settings, "imageUrl") ? (
+                  {blockText(block, "imageUrl", context) ? (
                     <div style={{ marginBottom: 14 }}>
-                      <SmartImage src={settingString(block.settings, "imageUrl")} alt={settingString(block.settings, "heading")} ratio="16:9" radius={12} />
+                      <SmartImage src={blockText(block, "imageUrl", context)} alt={blockText(block, "heading", context)} ratio="16:9" radius={12} />
                     </div>
-                  ) : settingString(block.settings, "icon") ? (
+                  ) : blockText(block, "icon", context) ? (
                     <span style={{ display: "inline-grid", placeItems: "center", width: 40, height: 40, borderRadius: 12, background: "var(--s-accent, var(--t-accent))", color: "#fff", fontWeight: 700, marginBottom: 12 }}>
-                      {settingString(block.settings, "icon").slice(0, 1).toUpperCase()}
+                      {blockText(block, "icon", context).slice(0, 1).toUpperCase()}
                     </span>
                   ) : null}
-                  <p style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{settingString(block.settings, "heading")}</p>
-                  {settingString(block.settings, "text") ? <p style={{ margin: "0.45rem 0 0", color: "var(--s-muted, var(--t-muted))", fontSize: "0.85rem", lineHeight: 1.6 }}>{settingString(block.settings, "text")}</p> : null}
-                  {settingString(block.settings, "linkLabel") ? (
-                    <a href={resolveHref(settingString(block.settings, "link"), context)} style={{ display: "inline-block", marginTop: 10, fontSize: "0.78rem", fontWeight: 700, color: "var(--s-accent, var(--t-accent))" }}>{settingString(block.settings, "linkLabel")}</a>
+                  <p style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{blockText(block, "heading", context)}</p>
+                  {blockText(block, "text", context) ? <p style={{ margin: "0.45rem 0 0", color: "var(--s-muted, var(--t-muted))", fontSize: "0.85rem", lineHeight: 1.6 }}>{blockText(block, "text", context)}</p> : null}
+                  {blockText(block, "linkLabel", context) ? (
+                    <a href={resolveHref(blockText(block, "link", context), context)} style={{ display: "inline-block", marginTop: 10, fontSize: "0.78rem", fontWeight: 700, color: "var(--s-accent, var(--t-accent))" }}>{blockText(block, "linkLabel", context)}</a>
                   ) : null}
                 </Card>
               </BlockSlot>
@@ -1245,15 +1264,15 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
               <BlockSlot key={block.id} section={section} block={block} flags={flags}>
                 <Card style={{ height: "100%" }}>
                   <RatingStars rating={num({ settings: block.settings } as ThemeSectionInstance, "rating", 5)} />
-                  <p style={{ margin: "0.8rem 0 0", fontSize: "0.9rem", lineHeight: 1.65 }}>“{settingString(block.settings, "text")}”</p>
+                  <p style={{ margin: "0.8rem 0 0", fontSize: "0.9rem", lineHeight: 1.65 }}>“{blockText(block, "text", context)}”</p>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
-                    {settingString(block.settings, "imageUrl") ? (
+                    {blockText(block, "imageUrl", context) ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={settingString(block.settings, "imageUrl")} alt="" style={{ width: 34, height: 34, borderRadius: 999, objectFit: "cover" }} />
+                      <img src={blockText(block, "imageUrl", context)} alt="" style={{ width: 34, height: 34, borderRadius: 999, objectFit: "cover" }} />
                     ) : null}
                     <div>
-                      <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{settingString(block.settings, "name")}</p>
-                      {settingString(block.settings, "role") ? <p style={{ margin: 0, fontSize: "0.7rem", color: "var(--s-muted, var(--t-muted))" }}>{settingString(block.settings, "role")}</p> : null}
+                      <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{blockText(block, "name", context)}</p>
+                      {blockText(block, "role", context) ? <p style={{ margin: 0, fontSize: "0.7rem", color: "var(--s-muted, var(--t-muted))" }}>{blockText(block, "role", context)}</p> : null}
                     </div>
                   </div>
                 </Card>
@@ -1274,10 +1293,10 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
               <BlockSlot key={block.id} section={section} block={block} flags={flags} style={{ borderBottom: "1px solid var(--s-border, var(--t-border))" }}>
                 <details style={{ padding: "0.9rem 0" }}>
                   <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: "0.9rem", listStyle: "none" }}>
-                    {settingString(block.settings, "question") || settingString(block.settings, "heading")}
+                    {blockText(block, "question", context) || blockText(block, "heading", context)}
                   </summary>
                   <p style={{ margin: "0.6rem 0 0", color: "var(--s-muted, var(--t-muted))", fontSize: "0.85rem", lineHeight: 1.65 }}>
-                    {settingString(block.settings, "answer") || settingString(block.settings, "text")}
+                    {blockText(block, "answer", context) || blockText(block, "text", context)}
                   </p>
                 </details>
               </BlockSlot>
@@ -1296,9 +1315,9 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
             {blocks.map((block) => (
               <BlockSlot key={block.id} section={section} block={block} flags={flags}>
                 <div style={{ textAlign: "center" }}>
-                  <SmartImage src={settingString(block.settings, "imageUrl") || null} alt={settingString(block.settings, "name")} ratio="1:1" radius={999} />
-                  <p style={{ margin: "0.7rem 0 0", fontWeight: 700 }}>{settingString(block.settings, "name")}</p>
-                  <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--s-muted, var(--t-muted))" }}>{settingString(block.settings, "role")}</p>
+                  <SmartImage src={blockText(block, "imageUrl", context) || null} alt={blockText(block, "name", context)} ratio="1:1" radius={999} />
+                  <p style={{ margin: "0.7rem 0 0", fontWeight: 700 }}>{blockText(block, "name", context)}</p>
+                  <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--s-muted, var(--t-muted))" }}>{blockText(block, "role", context)}</p>
                 </div>
               </BlockSlot>
             ))}
@@ -1315,10 +1334,10 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
             {blocks.map((block) => (
               <BlockSlot key={block.id} section={section} block={block} flags={flags}>
                 <div style={{ display: "grid", gridTemplateColumns: "120px 1fr", gap: 16, borderLeft: "2px solid var(--s-accent, var(--t-accent))", paddingLeft: 18 }}>
-                  <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700, color: "var(--s-accent, var(--t-accent))" }}>{settingString(block.settings, "date")}</p>
+                  <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700, color: "var(--s-accent, var(--t-accent))" }}>{blockText(block, "date", context)}</p>
                   <div>
-                    <p style={{ margin: 0, fontWeight: 700 }}>{settingString(block.settings, "heading")}</p>
-                    <p style={{ margin: "0.3rem 0 0", fontSize: "0.85rem", color: "var(--s-muted, var(--t-muted))", lineHeight: 1.6 }}>{settingString(block.settings, "text")}</p>
+                    <p style={{ margin: 0, fontWeight: 700 }}>{blockText(block, "heading", context)}</p>
+                    <p style={{ margin: "0.3rem 0 0", fontSize: "0.85rem", color: "var(--s-muted, var(--t-muted))", lineHeight: 1.6 }}>{blockText(block, "text", context)}</p>
                   </div>
                 </div>
               </BlockSlot>
@@ -1353,7 +1372,7 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
 
       if (type === "product-grid") {
         const selected = blocks
-          .map((block) => settingString(block.settings, "productId"))
+          .map((block) => blockText(block, "productId", context))
           .filter(Boolean);
         if (selected.length > 0) {
           const list = selected
@@ -1461,11 +1480,11 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
               <BlockSlot key={block.id} section={section} block={block} flags={flags}>
                 <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <span style={{ display: "grid", placeItems: "center", width: 36, height: 36, borderRadius: 10, background: "color-mix(in srgb, var(--s-accent) 14%, transparent)", color: "var(--s-accent, var(--t-accent))", fontWeight: 800 }}>
-                    {settingString(block.settings, "icon").slice(0, 1).toUpperCase() || "✓"}
+                    {blockText(block, "icon", context).slice(0, 1).toUpperCase() || "✓"}
                   </span>
                   <div>
-                    <p style={{ margin: 0, fontSize: "0.85rem", fontWeight: 700 }}>{settingString(block.settings, "heading")}</p>
-                    <p style={{ margin: "0.2rem 0 0", fontSize: "0.75rem", color: "var(--s-muted, var(--t-muted))", lineHeight: 1.5 }}>{settingString(block.settings, "text")}</p>
+                    <p style={{ margin: 0, fontSize: "0.85rem", fontWeight: 700 }}>{blockText(block, "heading", context)}</p>
+                    <p style={{ margin: "0.2rem 0 0", fontSize: "0.75rem", color: "var(--s-muted, var(--t-muted))", lineHeight: 1.5 }}>{blockText(block, "text", context)}</p>
                   </div>
                 </div>
               </BlockSlot>
@@ -1538,9 +1557,9 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
           {blocks.map((block) => (
             <BlockSlot key={block.id} section={section} block={block} flags={flags}>
               <div>
-                <p style={{ margin: "0 0 0.7rem", fontSize: "0.68rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--s-muted, var(--t-muted))" }}>{settingString(block.settings, "heading")}</p>
+                <p style={{ margin: "0 0 0.7rem", fontSize: "0.68rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--s-muted, var(--t-muted))" }}>{blockText(block, "heading", context)}</p>
                 <div style={{ display: "grid", gap: 7 }}>
-                  {settingString(block.settings, "links")
+                  {blockText(block, "links", context)
                     .split("\n")
                     .map((line) => line.trim())
                     .filter(Boolean)

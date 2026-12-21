@@ -56,7 +56,12 @@ function normalizeValue(value: unknown, key: string): SettingValue | undefined {
   }
 
   if (typeof value === "object") {
-    const ref = (value as { $metafield?: Record<string, unknown> }).$metafield;
+    const raw = value as {
+      $metafield?: Record<string, unknown>;
+      $source?: Record<string, unknown>;
+    };
+
+    const ref = raw.$metafield;
     if (ref && typeof ref === "object") {
       const owner = ref.owner;
       if (
@@ -74,6 +79,29 @@ function normalizeValue(value: unknown, key: string): SettingValue | undefined {
             fallback: asString(ref.fallback, MAX_TEXT),
           },
         };
+      }
+    }
+
+    const source = raw.$source;
+    if (source && typeof source === "object") {
+      const owner = source.owner;
+      if (
+        owner === "product" ||
+        owner === "collection" ||
+        owner === "page" ||
+        owner === "article" ||
+        owner === "shop"
+      ) {
+        const attribute = asString(source.attribute, 80);
+        if (/^[a-z0-9_.:-]+$/i.test(attribute)) {
+          return {
+            $source: {
+              owner,
+              attribute,
+              fallback: asString(source.fallback, MAX_TEXT),
+            },
+          };
+        }
       }
     }
   }
@@ -95,7 +123,7 @@ function normalizePalettes(value: unknown): ThemePalette[] {
   if (!Array.isArray(value) || value.length === 0) return DEFAULT_PALETTES;
 
   const palettes: ThemePalette[] = [];
-  for (const entry of value.slice(0, 12)) {
+  for (const entry of value.slice(0, 21)) {
     if (!entry || typeof entry !== "object") continue;
     const raw = entry as Record<string, unknown>;
     const name = asString(raw.name, 40) || "Palette";

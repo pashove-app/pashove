@@ -32,14 +32,14 @@ export function VersionHistory({
       setMessage("Impossible de restaurer cette version.");
       return;
     }
-    router.push(`/${locale}/app/themes/${themeId}/editor`);
+    router.push(`/${locale}/app/themes/${themeId}/studio`);
   };
 
   return (
     <div className="mx-auto w-full max-w-3xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href={`/${locale}/app/themes/${themeId}/editor`} className="text-[0.72rem] font-medium text-subtle hover:text-fg">‹ Retour à l’éditeur</Link>
+          <Link href={`/${locale}/app/themes/${themeId}/studio`} className="text-[0.72rem] font-medium text-subtle hover:text-fg">‹ Retour à l’éditeur</Link>
           <h1 className="mt-2 text-xl font-semibold text-fg">Historique · {themeName}</h1>
           <p className="mt-1 text-[0.78rem] text-subtle">Les 50 dernières versions enregistrées. Restaurer remplace le brouillon, jamais la version en ligne.</p>
         </div>
