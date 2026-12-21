@@ -52,7 +52,7 @@ export function ThemeLibrary({
     try {
       const body = new FormData();
       body.append("file", file);
-      body.append("name", file.name.replace(/\\.zip$/i, "").slice(0, 80));
+      body.append("name", file.name.replace(/\.zip$/i, "").slice(0, 80));
       const response = await fetch("/api/themes/import-shopify", { method: "POST", body });
       const payload = (await response.json()) as { data?: { id?: string }; message?: string };
       if (!response.ok || !payload.data?.id) throw new Error(payload.message ?? "Import Shopify impossible.");
