@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { THEME_LIBRARY, type ThemePresetId } from "@/lib/theme-editor/defaults";
 import type { ThemeSummary } from "@/lib/theme-editor/types";
 import type { Locale } from "@/i18n/config";
@@ -23,6 +23,8 @@ export function ThemeLibrary({
   const [preset, setPreset] = useState<ThemePresetId>("horizon");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importInput = useRef<HTMLInputElement | null>(null);
 
   const create = async () => {
     setBusy(true);
@@ -40,6 +42,26 @@ export function ThemeLibrary({
     } catch {
       setError("Impossible de créer le thème.");
       setBusy(false);
+    }
+  };
+
+  const importShopify = async (file: File | undefined) => {
+    if (!file) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("name", file.name.replace(/\\.zip$/i, "").slice(0, 80));
+      const response = await fetch("/api/themes/import-shopify", { method: "POST", body });
+      const payload = (await response.json()) as { data?: { id?: string }; message?: string };
+      if (!response.ok || !payload.data?.id) throw new Error(payload.message ?? "Import Shopify impossible.");
+      router.push(`/${locale}/app/themes/${payload.data.id}/editor`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Import Shopify impossible.");
+    } finally {
+      setImporting(false);
+      if (importInput.current) importInput.current.value = "";
     }
   };
 
@@ -74,9 +96,15 @@ export function ThemeLibrary({
             Construis ta boutique par sections, prévisualise sur mobile et publie quand tu es prêt.
           </p>
         </div>
-        <button type="button" className="h-10 rounded-full bg-brand-500 px-5 text-[0.78rem] font-semibold text-white hover:bg-brand-600" onClick={() => setCreating((value) => !value)}>
-          + Créer un thème
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <input ref={importInput} type="file" accept=".zip,application/zip" className="hidden" aria-label="Archive de thème Shopify" onChange={(event) => void importShopify(event.target.files?.[0])} />
+          <button type="button" disabled={importing} className="h-10 rounded-full border border-border px-4 text-[0.75rem] font-semibold text-fg hover:border-brand-500 disabled:opacity-50" onClick={() => importInput.current?.click()}>
+            {importing ? "Importation…" : "Importer un thème Shopify"}
+          </button>
+          <button type="button" className="h-10 rounded-full bg-brand-500 px-5 text-[0.78rem] font-semibold text-white hover:bg-brand-600" onClick={() => setCreating((value) => !value)}>
+            + Créer un thème
+          </button>
+        </div>
       </div>
 
       {creating ? (
