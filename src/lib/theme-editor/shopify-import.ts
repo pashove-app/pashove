@@ -241,7 +241,7 @@ export function convertShopifyThemeArchive(buffer: Buffer): ShopifyImportResult 
     const template = document.templates.find((entry) => entry.type === type);
     if (template) template.sections = sections;
     else if (document.templates.length < 24) {
-      document.templates.push({ id: path.split("/").pop()!.replace(/\.json$/i, "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80), type, name: \`${type} · Import Shopify\`, sections });
+      document.templates.push({ id: path.split("/").pop()!.replace(/\.json$/i, "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80), type, name: type + " · Import Shopify", sections });
     }
     templatesImported += 1;
   }
