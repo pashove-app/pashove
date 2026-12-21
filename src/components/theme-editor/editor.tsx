@@ -174,6 +174,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const router = useRouter();
   const [document, setDocument] = useState<ThemeDocument>(initialDocument);
   const documentRef = useRef(document);
+  const savedDocumentRef = useRef<ThemeDocument>(initialDocument);
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -315,7 +316,9 @@ export function ThemeEditor(props: ThemeEditorProps) {
     futureRef.current.push(documentRef.current);
     documentRef.current = previous;
     setDocument(previous);
-    setDirty(true);
+    const hasUnsavedChanges = JSON.stringify(previous) !== JSON.stringify(savedDocumentRef.current);
+    setDirty(hasUnsavedChanges);
+    dirtyRef.current = hasUnsavedChanges;
     setHistoryVersion((value) => value + 1);
     setHistoryCount({ past: pastRef.current.length, future: futureRef.current.length });
   }, []);
@@ -326,7 +329,9 @@ export function ThemeEditor(props: ThemeEditorProps) {
     pastRef.current.push(documentRef.current);
     documentRef.current = next;
     setDocument(next);
-    setDirty(true);
+    const hasUnsavedChanges = JSON.stringify(next) !== JSON.stringify(savedDocumentRef.current);
+    setDirty(hasUnsavedChanges);
+    dirtyRef.current = hasUnsavedChanges;
     setHistoryVersion((value) => value + 1);
     setHistoryCount({ past: pastRef.current.length, future: futureRef.current.length });
   }, []);
@@ -335,14 +340,17 @@ export function ThemeEditor(props: ThemeEditorProps) {
     async (makeVersion = false, announce = false) => {
       setSaveState("saving");
       try {
+        const snapshot = documentRef.current;
         const response = await fetch(`/api/themes/${themeId}`, {
           method: "PUT",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ document: documentRef.current, makeVersion }),
+          body: JSON.stringify({ document: snapshot, makeVersion }),
         });
         if (!response.ok) throw new Error("save_failed");
-        setDirty(false);
-        dirtyRef.current = false;
+        savedDocumentRef.current = snapshot;
+        const hasUnsavedChanges = JSON.stringify(documentRef.current) !== JSON.stringify(snapshot);
+        setDirty(hasUnsavedChanges);
+        dirtyRef.current = hasUnsavedChanges;
         setSaveState("saved");
         setLocalBackup(null);
         try {
@@ -1626,6 +1634,7 @@ function TopBar(props: {
         <div className="flex shrink-0 items-center gap-1">
           <Link
             href={`/${props.locale}/app/themes`}
+            onClick={() => { setThemeMenu(false); setTemplateMenu(false); }}
             className="flex h-9 w-9 items-center justify-center rounded-full text-subtle hover:bg-hairline hover:text-fg"
             aria-label="Retour aux thèmes"
           >
@@ -1935,7 +1944,7 @@ function TemplatePicker({
       <div className="mt-2 flex items-center justify-between border-t border-border px-1 pt-3">
         <div>
           <p className="text-[0.8rem] font-semibold text-fg">{themeName}</p>
-          <p className="text-[0.62rem] text-subtle">{templates.length} modèle(s)</p>
+          <p className="text-[0.62rem] text-subtle">{templates.length} {templates.length === 1 ? "modèle" : "modèles"}</p>
         </div>
         <span
           className={cn(
@@ -2689,7 +2698,7 @@ function PreviewPane({
         </p>
         <p className="text-[0.62rem] text-faint">{inspect ? "Clique pour sélectionner" : "Navigation libre"}</p>
       </div>
-      <div ref={outerRef} className="flex justify-center">
+      <div ref={outerRef} className="flex w-full min-w-0 justify-center overflow-hidden">
         <div
           className="relative overflow-hidden rounded-2xl border border-border bg-white"
           style={{ width: width * scale, maxWidth: "100%", height: Math.max(400, height * scale) }}
