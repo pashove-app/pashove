@@ -109,7 +109,7 @@ function parseJson(entries: Map<string, Buffer>, path: string): JsonRecord | nul
 }
 
 function liquidSchema(source: string): JsonRecord | null {
-  const match = source.match(/{%[-\\s]*schema[-\\s]*%}([\\s\\S]*?){%[-\\s]*endschema[-\\s]*%}/i);
+  const match = source.match(/{%[-\s]*schema[-\s]*%}([\s\S]*?){%[-\s]*endschema[-\s]*%}/i);
   if (!match) return null;
   try {
     const value: unknown = JSON.parse(match[1].trim());
@@ -156,7 +156,7 @@ function blockTypeFor(shopifyType: string, sectionType: string): string | null {
 }
 
 function templateTypeFor(path: string): ThemeTemplateType | null {
-  const file = path.split("/").pop()?.replace(/\\.json$/i, "") ?? "";
+  const file = path.split("/").pop()?.replace(/\.json$/i, "") ?? "";
   const type = file.split(".")[0];
   const allowed: ThemeTemplateType[] = ["index", "product", "collection", "list-collections", "page", "blog", "article", "search", "cart", "404", "password"];
   return allowed.includes(type as ThemeTemplateType) ? type as ThemeTemplateType : null;
@@ -241,7 +241,7 @@ export function convertShopifyThemeArchive(buffer: Buffer): ShopifyImportResult 
     const template = document.templates.find((entry) => entry.type === type);
     if (template) template.sections = sections;
     else if (document.templates.length < 24) {
-      document.templates.push({ id: path.split("/").pop()!.replace(/\\.json$/i, "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80), type, name: `${type} · Import Shopify`, sections });
+      document.templates.push({ id: path.split("/").pop()!.replace(/\.json$/i, "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80), type, name: \`${type} · Import Shopify\`, sections });
     }
     templatesImported += 1;
   }
@@ -254,7 +254,7 @@ export function convertShopifyThemeArchive(buffer: Buffer): ShopifyImportResult 
     const schema = liquidSchema(source);
     const preset = Array.isArray(schema?.presets) ? schema?.presets[0] : null;
     if (!isRecord(preset) || typeof preset.name !== "string") continue;
-    const type = sectionTypeFor(path.split("/").pop()!.replace(/\\.liquid$/i, ""));
+    const type = sectionTypeFor(path.split("/").pop()!.replace(/\.liquid$/i, ""));
     if (!type) continue;
     const sectionSchema = getSectionSchema(type);
     const section = newSection(type);
