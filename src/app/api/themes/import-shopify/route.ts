@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const rawName = form.get("name");
   const name = typeof rawName === "string" && rawName.trim()
     ? rawName.trim().slice(0, 80)
-    : (file instanceof File ? file.name.replace(/\\.zip$/i, "").slice(0, 70) : "Thème Shopify importé");
+    : (file instanceof File ? file.name.replace(/\.zip$/i, "").slice(0, 70) : "Thème Shopify importé");
 
   if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".zip")) {
     return NextResponse.json({ error: "invalid_file", message: "Choisis une archive .zip exportée depuis Shopify." }, { status: 400 });
