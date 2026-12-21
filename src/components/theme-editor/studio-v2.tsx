@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ThemeDocumentRenderer } from "@/components/theme-renderer/theme-document";
 import type { ThemeRenderContext } from "@/components/theme-renderer/context";
-import type { ThemeDocument, ThemeSectionInstance, ThemeProductCard, ThemeCollectionCard, ThemeMetafieldOption, ThemeAppEmbed, ThemeAppBlock, ThemeAssignment, Locale } from "@/lib/theme-editor/types";
+import type { ThemeDocument, ThemeSectionInstance, ThemeProductCard, ThemeCollectionCard, ThemeMetafieldOption, ThemeAppEmbed, ThemeAppBlock, ThemeAssignment } from "@/lib/theme-editor/types";
 import { SECTION_SCHEMAS, getSectionSchema } from "@/lib/theme-editor/schema";
 import { newSection, makeId } from "@/lib/theme-editor/defaults";
 import type { Locale as AppLocale } from "@/i18n/config";
