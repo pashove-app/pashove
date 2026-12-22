@@ -85,6 +85,8 @@ export type ThemeBlockInstance = {
   name?: string;
   visible: boolean;
   settings: Record<string, SettingValue>;
+  /** Blocs imbriqués (groupes), jusqu'à 8 niveaux. */
+  children?: ThemeBlockInstance[];
 };
 
 export type ThemeSectionInstance = {
@@ -359,6 +361,13 @@ export type BlockSchema = {
   label: string;
   fields: FieldSchema[];
   limit?: number;
+  /** Le bloc accepte des blocs enfants (imbrication). */
+  children?: {
+    allowed: string[];
+    limit: number;
+    name: string;
+    addLabel: string;
+  };
 };
 
 export type SectionSchema = {

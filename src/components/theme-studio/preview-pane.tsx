@@ -87,7 +87,7 @@ export function PreviewPane({
                 onSelectBlock,
                 onAddSection,
                 device,
-                market: market === "all" ? undefined : market,
+                market,
               }}
             />
           </div>

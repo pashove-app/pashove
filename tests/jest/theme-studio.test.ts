@@ -1,7 +1,7 @@
 import { createThemeDocument, newBlock, newSection } from "@/lib/theme-editor/defaults";
 import { normalizeDocument } from "@/lib/theme-editor/normalize";
 import { getSectionSchema } from "@/lib/theme-editor/schema";
-import { resolveText } from "@/components/theme-renderer/style";
+import { marketMatches, resolveText } from "@/components/theme-renderer/style";
 import {
   canRedo,
   canUndo,
@@ -18,6 +18,7 @@ import {
 import {
   locateSection,
   findSection,
+  findBlockInTree,
   type SectionLocation,
 } from "@/lib/theme-studio/selection";
 import {
@@ -43,7 +44,7 @@ import {
 import { runThemeCheck } from "@/lib/theme-studio/theme-check";
 import { buildSourceGroups, isSourceValue } from "@/lib/theme-studio/sources";
 import { buildBuiltinSourceMaps, resolveDynamicSource } from "@/lib/theme-editor/dynamic-sources";
-import { parseAiJson, sanitizeBlocks, sanitizeSection } from "@/lib/theme-studio/ai";
+import { parseAiJson, sanitizeBlocks, sanitizeSection, sanitizeSectionSettings } from "@/lib/theme-studio/ai";
 
 describe("moteur V4 — historique", () => {
   it("annule et rétablit", () => {
@@ -422,5 +423,185 @@ describe("moteur V4 — validation des réponses IA", () => {
     expect(section!.blocks).toHaveLength(1);
     expect(section!.blocks[0].type).toBe("testimonial");
     expect(sanitizeSection({ type: "hero", settings: {} }, ["testimonials"])).toBeNull();
+  });
+});
+
+
+describe("moteur V4 — blocs imbriqués", () => {
+  const baseDoc = createThemeDocument("horizon");
+  const index = baseDoc.templates.find((template) => template.type === "index")!;
+  const free = newSection("blocks", { name: "Blocs libres" });
+  const doc1 = insertSection(
+    baseDoc,
+    { area: "template", templateId: index.id },
+    free,
+  ).document;
+  const loc: SectionLocation = {
+    area: "template",
+    templateId: index.id,
+    sectionId: free.id,
+  };
+  const group = newBlock("group");
+
+  it("ajoute un groupe, des enfants, et refuse un type interdit", () => {
+    const withGroup = insertBlock(doc1, loc, group);
+    expect(withGroup.inserted).toBe(true);
+
+    const heading = newBlock("heading", { settings: { heading: "Bonjour" } });
+    const withHeading = insertBlock(withGroup.document, loc, heading, {
+      parentBlockId: group.id,
+    });
+    expect(withHeading.inserted).toBe(true);
+
+    const section = findSection(withHeading.document, loc)!;
+    const hit = findBlockInTree(section.blocks, heading.id);
+    expect(hit?.parentId).toBe(group.id);
+    expect(hit?.depth).toBe(2);
+    expect(hit?.block.settings.heading).toBe("Bonjour");
+
+    const refused = insertBlock(withHeading.document, loc, newBlock("faq"), {
+      parentBlockId: group.id,
+    });
+    expect(refused.inserted).toBe(false);
+
+    const nestedGroup = insertBlock(withHeading.document, loc, newBlock("group"), {
+      parentBlockId: group.id,
+    });
+    expect(nestedGroup.inserted).toBe(true);
+  });
+
+  it("modifie, duplique et supprime un bloc imbriqué", () => {
+    const withGroup = insertBlock(doc1, loc, group).document;
+    const heading = newBlock("heading", { settings: { heading: "Titre" } });
+    const withHeading = insertBlock(withGroup, loc, heading, {
+      parentBlockId: group.id,
+    }).document;
+
+    const updated = updateBlockSettings(withHeading, loc, heading.id, {
+      heading: "Titre modifié",
+    });
+    expect(
+      findBlockInTree(findSection(updated, loc)!.blocks, heading.id)?.block.settings.heading,
+    ).toBe("Titre modifié");
+
+    const dup = duplicateBlock(withHeading, loc, group.id);
+    expect(dup.block).not.toBeNull();
+    expect(dup.block!.id).not.toBe(group.id);
+    expect(dup.block!.children).toHaveLength(1);
+    expect(dup.block!.children![0].id).not.toBe(heading.id);
+    expect(
+      findBlockInTree(findSection(dup.document, loc)!.blocks, dup.block!.children![0].id)
+        ?.parentId,
+    ).toBe(dup.block!.id);
+
+    const removed = removeBlock(withHeading, loc, group.id);
+    const sectionAfter = findSection(removed, loc)!;
+    expect(sectionAfter.blocks).toHaveLength(0);
+    expect(findBlockInTree(sectionAfter.blocks, heading.id)).toBeNull();
+  });
+
+  it("déplace un bloc imbriqué dans son groupe et entre groupes", () => {
+    let doc = insertBlock(doc1, loc, group).document;
+    const group2 = newBlock("group");
+    doc = insertBlock(doc, loc, group2).document;
+    const first = newBlock("heading", { settings: { heading: "1" } });
+    const second = newBlock("text", { settings: { text: "2" } });
+    doc = insertBlock(doc, loc, first, { parentBlockId: group.id }).document;
+    doc = insertBlock(doc, loc, second, { parentBlockId: group.id }).document;
+
+    doc = moveBlock(doc, { location: loc, blockId: second.id }, {
+      location: loc,
+      index: 0,
+      parentBlockId: group.id,
+    });
+    const children = findBlockInTree(findSection(doc, loc)!.blocks, group.id)!.block.children!;
+    expect(children.map((block) => block.id)).toEqual([second.id, first.id]);
+
+    doc = moveBlock(doc, { location: loc, blockId: first.id }, {
+      location: loc,
+      index: 0,
+      parentBlockId: group2.id,
+    });
+    const section = findSection(doc, loc)!;
+    expect(findBlockInTree(section.blocks, first.id)?.parentId).toBe(group2.id);
+    expect(findBlockInTree(section.blocks, group.id)!.block.children).toHaveLength(1);
+  });
+
+  it("conserve les blocs imbriqués à la normalisation et borne la profondeur", () => {
+    const deep = newBlock("group");
+    let cursor = deep;
+    for (let depth = 0; depth < 11; depth += 1) {
+      const child = newBlock("group");
+      cursor.children = [child];
+      cursor = child;
+    }
+    cursor.children = [newBlock("heading", { settings: { heading: "Trop profond" } })];
+
+    const doc = insertSection(
+      baseDoc,
+      { area: "template", templateId: index.id },
+      newSection("blocks", { blocks: [deep] }),
+    ).document;
+
+    const normalized = normalizeDocument(doc)!;
+    const section = normalized.templates
+      .find((template) => template.id === index.id)!
+      .sections.find((entry) => entry.type === "blocks")!;
+    let depth = 0;
+    let node = section.blocks[0];
+    while (node?.children?.length) {
+      depth += 1;
+      node = node.children[0];
+    }
+    expect(depth).toBeLessThanOrEqual(8);
+  });
+});
+
+
+describe("moteur V4 — personnalisations par marché", () => {
+  it("affiche les sections du marché actif et masque celles des autres marchés", () => {
+    const section = newSection("rich-text");
+    section.settings.market = "GH";
+    expect(marketMatches(section, "GH")).toBe(true);
+    expect(marketMatches(section, "ML")).toBe(false);
+    expect(marketMatches(section, "all")).toBe(true);
+  });
+
+  it("affiche les sections communes sur tous les marchés", () => {
+    const section = newSection("rich-text");
+    expect(marketMatches(section, "ML")).toBe(true);
+    expect(marketMatches(section, "all")).toBe(true);
+  });
+});
+
+
+describe("moteur V4 — modification IA d’une section", () => {
+  it("accepte les réglages valides et ignore les champs interdits ou invalides", () => {
+    const settings = sanitizeSectionSettings(
+      {
+        heading: "Nouveau titre",
+        columnsDesktop: 2,
+        showArrows: false,
+        paletteId: "palette-nuit",
+        customCss: "body { color: red; }",
+        market: "GH",
+        inconnu: 123,
+        textAlign: "center",
+        sectionHeight: "valeur-invalide",
+        headingSize: 9999,
+      },
+      "multicolumn",
+    );
+    expect(settings).toEqual({
+      heading: "Nouveau titre",
+      columnsDesktop: 2,
+      showArrows: false,
+      textAlign: "center",
+      headingSize: 96,
+    });
+  });
+
+  it("refuse une section inconnue", () => {
+    expect(sanitizeSectionSettings({ heading: "Test" }, "inconnue")).toEqual({});
   });
 });

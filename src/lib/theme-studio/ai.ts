@@ -103,3 +103,69 @@ export function sanitizeBlocks(raw: unknown, allowedTypes: string[]): AIGenerate
   }
   return out;
 }
+
+
+/**
+ * Valide les réglages renvoyés par l'IA pour une section existante.
+ * Seuls les champs connus du schéma sont conservés, avec un type cohérent ;
+ * les champs avancés et de visibilité ne sont jamais modifiés par l'IA.
+ */
+export function sanitizeSectionSettings(
+  raw: unknown,
+  sectionType: string,
+): Record<string, AIScalar> {
+  const schema = getSectionSchema(sectionType);
+  if (!schema || !raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+
+  const fields = new Map(schema.fields.map((field) => [field.key, field]));
+  const out: Record<string, AIScalar> = {};
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const field = fields.get(key);
+    if (!field) continue;
+    if (field.tab === "advanced" || field.tab === "visibility") continue;
+    if (
+      field.type === "css" ||
+      field.type === "html" ||
+      field.type === "liquid" ||
+      field.type === "image" ||
+      field.type === "image_picker" ||
+      field.type === "video" ||
+      field.type === "palette" ||
+      field.type === "color_scheme" ||
+      field.type === "color_palette" ||
+      field.type === "heading" ||
+      field.type === "info" ||
+      field.type === "paragraph"
+    ) {
+      continue;
+    }
+
+    if (typeof value === "string") {
+      const trimmed = value.slice(0, 600);
+      if (field.options && field.options.length > 0) {
+        if (!field.options.some((option) => option.value === trimmed)) continue;
+      } else if (
+        field.type === "toggle" ||
+        field.type === "checkbox" ||
+        field.type === "number" ||
+        field.type === "range"
+      ) {
+        continue;
+      }
+      out[key] = trimmed;
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+      if (field.type === "number" || field.type === "range") {
+        const min = field.min ?? -1_000_000;
+        const max = field.max ?? 1_000_000;
+        out[key] = Math.min(max, Math.max(min, value));
+      } else if (field.options?.some((option) => Number(option.value) === value)) {
+        out[key] = value;
+      }
+    } else if (typeof value === "boolean") {
+      if (field.type === "toggle" || field.type === "checkbox") out[key] = value;
+    }
+  }
+
+  return out;
+}

@@ -116,6 +116,8 @@ function categoryIcon(category: string): IconKey {
 export function AddSectionModal({
   area,
   template,
+  market,
+  marketLabel,
   appBlocks = [],
   onPick,
   onPickAppBlock,
@@ -123,6 +125,8 @@ export function AddSectionModal({
 }: {
   area: "header" | "footer" | "template";
   template?: ThemeTemplate;
+  market?: string | null;
+  marketLabel?: string;
   appBlocks?: ThemeAppBlock[];
   onPick: (type: string) => void;
   onPickAppBlock?: (block: ThemeAppBlock) => void;
@@ -170,11 +174,13 @@ export function AddSectionModal({
     <Modal
       title="Ajouter une section"
       subtitle={
-        area === "template" && template
-          ? `${template.name} · ${available.length} sections disponibles`
-          : area === "header"
-            ? "En-tête commun à toutes les pages"
-            : "Pied de page commun à toutes les pages"
+        market && market !== "all" && marketLabel
+          ? `Ajout pour le marché ${marketLabel} uniquement`
+          : area === "template" && template
+            ? `${template.name} · ${available.length} sections disponibles`
+            : area === "header"
+              ? "En-tête commun à toutes les pages"
+              : "Pied de page commun à toutes les pages"
       }
       onClose={onClose}
       width="max-w-3xl"

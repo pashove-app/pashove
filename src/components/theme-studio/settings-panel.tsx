@@ -149,6 +149,8 @@ export function ElementSettingsPanel({
   onResetSection,
   onAddBlock,
   canAddBlock,
+  onAddChildBlock,
+  canAddChildBlock,
 }: {
   kind: "section" | "block";
   section: ThemeSectionInstance;
@@ -167,6 +169,8 @@ export function ElementSettingsPanel({
   onResetSection: () => void;
   onAddBlock: () => void;
   canAddBlock: boolean;
+  onAddChildBlock?: () => void;
+  canAddChildBlock?: boolean;
 }) {
   const target = kind === "block" && block ? block : section;
   const schema =
@@ -174,6 +178,7 @@ export function ElementSettingsPanel({
       ? getBlockSchema(block.type)
       : getSectionSchema(section.type);
   const sectionSchema = getSectionSchema(section.type);
+  const blockSchema = block ? getBlockSchema(block.type) : undefined;
   const groups = useMemo(
     () => groupFieldsByTab(schema?.fields ?? [], target.settings),
     [schema, target.settings],
@@ -324,6 +329,59 @@ export function ElementSettingsPanel({
                   })}
                 </div>
               ) : null}
+            </section>
+          ) : null}
+
+          {kind === "block" && block && blockSchema?.children ? (
+            <section className="rounded-xl border border-border p-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.74rem] font-semibold text-fg">
+                  Contenus{" "}
+                  <span className="font-normal text-faint">
+                    ({(block.children ?? []).length}/{blockSchema.children.limit})
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  disabled={!canAddChildBlock}
+                  onClick={onAddChildBlock}
+                  className="flex h-7 items-center gap-1 rounded-lg border border-border px-2 text-[0.66rem] font-semibold text-fg hover:border-brand-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Icon path={icons.plus} className="h-3 w-3" /> Ajouter
+                </button>
+              </div>
+              {(block.children ?? []).length > 0 ? (
+                <div className="mt-2 grid gap-1">
+                  {(block.children ?? []).map((child) => {
+                    const childSchema = getBlockSchema(child.type);
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left text-[0.7rem]",
+                          child.visible
+                            ? "border-border text-fg hover:border-brand-500"
+                            : "border-dashed border-border text-faint",
+                        )}
+                        onClick={() => onSelectBlock(child.id)}
+                      >
+                        <span className="truncate">
+                          {child.name || childSchema?.label || child.type}
+                        </span>
+                        {!child.visible ? (
+                          <Icon path={icons.eyeOff} className="h-3 w-3 shrink-0" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-2 text-[0.68rem] text-faint">
+                  Ce groupe est vide. Ajoute un titre, un texte, un bouton, une image ou un
+                  sous-groupe.
+                </p>
+              )}
             </section>
           ) : null}
 

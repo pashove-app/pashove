@@ -1,4 +1,5 @@
 import { getBlockSchema, getSectionSchema } from "@/lib/theme-editor/schema";
+import { countBlockTree } from "@/lib/theme-editor/normalize";
 import type {
   ThemeDocument,
   ThemeSectionInstance,
@@ -87,28 +88,63 @@ function sectionIssues(
     });
   }
 
-  for (const block of section.blocks) {
-    const blockSchema = getBlockSchema(block.type);
-    if (!blockSchema) {
-      issues.push({
-        level: "error",
-        code: "unknown_block",
-        message: `Bloc inconnu « ${block.type} » dans « ${section.name} ».`,
-        location,
-        blockId: block.id,
-      });
-      continue;
+  const checkBlocks = (
+    blocks: ThemeSectionInstance["blocks"],
+    allowed: string[],
+    parentLabel: string,
+    depth: number,
+  ) => {
+    for (const block of blocks) {
+      const blockSchema = getBlockSchema(block.type);
+      if (!blockSchema) {
+        issues.push({
+          level: "error",
+          code: "unknown_block",
+          message: `Bloc inconnu « ${block.type} » dans « ${parentLabel} ».`,
+          location,
+          blockId: block.id,
+        });
+        continue;
+      }
+      if (!allowed.includes(block.type)) {
+        issues.push({
+          level: "error",
+          code: "incompatible_block",
+          message: `Le bloc « ${blockSchema.label} » n’est pas autorisé dans « ${parentLabel} ».`,
+          location,
+          blockId: block.id,
+        });
+      }
+      if (block.children?.length) {
+        if (!blockSchema.children) {
+          issues.push({
+            level: "warning",
+            code: "unexpected_children",
+            message: `Le bloc « ${blockSchema.label} » ne peut pas contenir de blocs imbriqués.`,
+            location,
+            blockId: block.id,
+          });
+        } else if (depth >= 8) {
+          issues.push({
+            level: "error",
+            code: "too_deep_blocks",
+            message: "Les blocs imbriqués dépassent 8 niveaux.",
+            location,
+            blockId: block.id,
+          });
+        } else {
+          checkBlocks(
+            block.children,
+            blockSchema.children.allowed,
+            `${section.name} › ${blockSchema.label}`,
+            depth + 1,
+          );
+        }
+      }
     }
-    if (schema.blocks && !schema.blocks.allowed.includes(block.type)) {
-      issues.push({
-        level: "error",
-        code: "incompatible_block",
-        message: `Le bloc « ${blockSchema.label} » n’est pas autorisé dans « ${section.name} ».`,
-        location,
-        blockId: block.id,
-      });
-    }
-  }
+  };
+
+  checkBlocks(section.blocks, schema.blocks?.allowed ?? [], section.name, 1);
 }
 
 /** Contrôle qualité du thème, affiché dans le panneau Code. */
@@ -194,11 +230,12 @@ export function runThemeCheck(document: ThemeDocument): ThemeCheckIssue[] {
   }
 
   const totalBlocks =
-    document.header.reduce((sum, section) => sum + section.blocks.length, 0) +
-    document.footer.reduce((sum, section) => sum + section.blocks.length, 0) +
+    document.header.reduce((sum, section) => sum + countBlockTree(section.blocks), 0) +
+    document.footer.reduce((sum, section) => sum + countBlockTree(section.blocks), 0) +
     document.templates.reduce(
       (sum, template) =>
-        sum + template.sections.reduce((count, section) => count + section.blocks.length, 0),
+        sum +
+        template.sections.reduce((count, section) => count + countBlockTree(section.blocks), 0),
       0,
     );
   if (totalBlocks > 1250) {

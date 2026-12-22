@@ -8,6 +8,7 @@ export type EditorContext = {
   storeId: string;
   storeSlug: string;
   locale: string;
+  currency: string;
 };
 
 export async function editorContext(): Promise<EditorContext | null> {
@@ -17,6 +18,7 @@ export async function editorContext(): Promise<EditorContext | null> {
     storeId: membership.store.id,
     storeSlug: membership.store.slug,
     locale: "fr",
+    currency: membership.store.currency,
   };
 }
 

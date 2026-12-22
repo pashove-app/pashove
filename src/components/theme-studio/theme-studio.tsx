@@ -27,6 +27,7 @@ import {
   type HistoryStack,
 } from "@/lib/theme-studio/history";
 import {
+  findBlockInTree,
   findSection,
   indexTemplate,
   locateSection,
@@ -39,6 +40,7 @@ import {
   addTemplate,
   applyStylePreset,
   clearSectionOverrides,
+  cloneBlockCopy,
   cloneSectionCopy,
   duplicateBlock,
   duplicatePalette,
@@ -46,6 +48,8 @@ import {
   insertBlock,
   insertSection,
   isBlockCompatible,
+  isBlockCompatibleWithParent,
+  maxChildrenForBlock,
   moveBlock as moveBlockMutation,
   moveBlockBy,
   moveSection as moveSectionMutation,
@@ -58,6 +62,7 @@ import {
   renameBlock as renameBlockMutation,
   renameSection as renameSectionMutation,
   renameTemplate as renameTemplateMutation,
+  sectionBlockBudget,
   setBlockVisible,
   setSectionVisible,
   updateBlockSettings,
@@ -93,6 +98,7 @@ import {
   PreviewLinkContent,
 } from "@/components/theme-studio/panels";
 import { PageSelector } from "@/components/theme-studio/page-selector";
+import { ResourceEditModal } from "@/components/theme-studio/resource-editor";
 import type {
   PreviewResource,
   StudioClipboard,
@@ -103,7 +109,12 @@ import type {
   StudioPanel,
   StudioProps,
 } from "@/components/theme-studio/types";
-import type { PreviewMarket } from "@/lib/theme-editor/markets";
+import { PREVIEW_MARKETS, type PreviewMarket } from "@/lib/theme-editor/markets";
+
+function marketLabelFor(market: string): string {
+  if (market === "all") return "tous les marchés";
+  return PREVIEW_MARKETS.find((entry) => entry.id === market)?.label.split(" · ")[0] ?? market;
+}
 
 const RAIL_ITEMS: { id: StudioPanel; label: string; icon: IconKey }[] = [
   { id: "structure", label: "Structure", icon: "layers" },
@@ -202,6 +213,10 @@ export function ThemeStudio(props: StudioProps) {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [mobilePageOpen, setMobilePageOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [resourceEdit, setResourceEdit] = useState<{
+    type: "product" | "collection" | "page" | "article";
+    id: string;
+  } | null>(null);
 
   const toastTimer = useRef<number | null>(null);
   const notify = useCallback((message: string) => {
@@ -268,7 +283,7 @@ export function ThemeStudio(props: StudioProps) {
       : null;
   const selectedBlock =
     activeSelection?.kind === "block" && selectedSection
-      ? selectedSection.blocks.find((block) => block.id === activeSelection.blockId) ?? null
+      ? findBlockInTree(selectedSection.blocks, activeSelection.blockId)?.block ?? null
       : null;
 
   /* ------------------------------------------------------------------ *
@@ -537,7 +552,13 @@ export function ThemeStudio(props: StudioProps) {
         );
         return;
       }
-      setModal({ kind: "add-section", area, templateId: targetTemplateId, afterId: afterId ?? null });
+      setModal({
+        kind: "add-section",
+        area,
+        templateId: targetTemplateId,
+        afterId: afterId ?? null,
+        market: market !== "all" ? market : null,
+      });
     };
 
     return {
@@ -547,20 +568,42 @@ export function ThemeStudio(props: StudioProps) {
       selectBlock,
       addSection: (area, targetTemplateId, afterId) =>
         openSectionModal(area, targetTemplateId, afterId),
-      addBlock: (loc, afterBlockId) => {
+      addBlock: (loc, afterBlockId, parentBlockId) => {
         const section = findSection(currentDoc(), loc);
         if (!section) return;
-        const schema = getSectionSchema(section.type);
-        if (!schema?.blocks) {
-          notify("Cette section n’accepte pas de blocs.");
+        if (parentBlockId) {
+          const parentHit = findBlockInTree(section.blocks, parentBlockId);
+          const parentSchema = parentHit ? getBlockSchema(parentHit.block.type) : undefined;
+          if (!parentHit || !parentSchema?.children) {
+            notify("Ce bloc n’accepte pas de contenus imbriqués.");
+            return;
+          }
+          const count = parentHit.block.children?.length ?? 0;
+          if (count >= parentSchema.children.limit) {
+            notify(`Limite de ${parentSchema.children.limit} contenus atteinte pour ce groupe.`);
+            return;
+          }
+        } else {
+          const schema = getSectionSchema(section.type);
+          if (!schema?.blocks) {
+            notify("Cette section n’accepte pas de blocs.");
+            return;
+          }
+          if (section.blocks.length >= schema.blocks.limit) {
+            notify(`Limite de ${schema.blocks.limit} blocs atteinte pour cette section.`);
+            return;
+          }
+        }
+        if (sectionBlockBudget(section) <= 0) {
+          notify("Limite de 40 blocs atteinte pour cette section.");
           return;
         }
-        const limit = schema.blocks.limit;
-        if (section.blocks.length >= limit) {
-          notify(`Limite de ${limit} blocs atteinte pour cette section.`);
-          return;
-        }
-        setModal({ kind: "add-block", ...loc, afterBlockId: afterBlockId ?? null });
+        setModal({
+          kind: "add-block",
+          ...loc,
+          afterBlockId: afterBlockId ?? null,
+          parentBlockId: parentBlockId ?? null,
+        });
       },
       moveSection: (loc, toIndex) => {
         commitDoc((doc) => moveSectionMutation(doc, loc, toIndex), {
@@ -634,10 +677,16 @@ export function ThemeStudio(props: StudioProps) {
           notify("Réglages de la section réinitialisés.");
         }
       },
-      moveBlock: (loc, blockId, toLoc, index) => {
-        commitDoc((doc) => moveBlockMutation(doc, { location: loc, blockId }, { location: toLoc, index }), {
-          key: makeId(`move-block-${blockId}`),
-        });
+      moveBlock: (loc, blockId, toLoc, index, toParentBlockId) => {
+        commitDoc(
+          (doc) =>
+            moveBlockMutation(
+              doc,
+              { location: loc, blockId },
+              { location: toLoc, index, parentBlockId: toParentBlockId ?? null },
+            ),
+          { key: makeId(`move-block-${blockId}`) },
+        );
       },
       moveBlockBy: (loc, blockId, delta) => {
         commitDoc((doc) => moveBlockBy(doc, loc, blockId, delta), {
@@ -647,55 +696,76 @@ export function ThemeStudio(props: StudioProps) {
       duplicateBlock: (loc, blockId) => {
         const result = duplicateBlock(currentDoc(), loc, blockId);
         if (!result.block) {
-          notify("Limite de blocs atteinte pour cette section.");
+          notify("Limite de blocs atteinte pour cet emplacement.");
           return;
         }
         updateDoc(result.document, { key: makeId(`dup-block-${blockId}`) });
         selectBlock(loc, result.block.id);
       },
       removeBlock: (loc, blockId) => {
+        const section = findSection(currentDoc(), loc);
+        const hit = section ? findBlockInTree(section.blocks, blockId) : null;
         const next = removeBlockMutation(currentDoc(), loc, blockId);
         if (next === currentDoc()) return;
         updateDoc(next, { key: makeId(`remove-block-${blockId}`) });
         if (activeSelection?.kind === "block" && activeSelection.blockId === blockId) {
-          setSelection({ kind: "section", ...loc });
+          if (hit?.parentId) {
+            setSelection({ kind: "block", ...loc, blockId: hit.parentId });
+          } else {
+            setSelection({ kind: "section", ...loc });
+          }
         }
       },
       toggleBlock: (loc, blockId) => {
         const section = findSection(currentDoc(), loc);
-        const block = section?.blocks.find((entry) => entry.id === blockId);
+        const block = section ? findBlockInTree(section.blocks, blockId)?.block : null;
         if (!block) return;
         commitDoc((doc) => setBlockVisible(doc, loc, blockId, !block.visible), {
           key: makeId(`visible-block-${blockId}`),
         });
       },
       copyBlock: (loc, blockId) => {
-        const block = findSection(currentDoc(), loc)?.blocks.find((entry) => entry.id === blockId);
+        const section = findSection(currentDoc(), loc);
+        const block = section ? findBlockInTree(section.blocks, blockId)?.block : null;
         if (!block) return;
         setClipboard({ kind: "block", block: structuredClone(block) });
         notify("Bloc copié.");
       },
       pasteBlockAfter: (loc, blockId) => {
         if (clipboard?.kind !== "block") return;
-        const copy = { ...clipboard.block, id: makeId("block"), settings: { ...clipboard.block.settings } };
+        const copy = cloneBlockCopy(clipboard.block);
         const target = findSection(currentDoc(), loc);
         if (!target) return;
-        if (!isBlockCompatible(target.type, copy.type)) {
-          notify("Ce bloc n’est pas compatible avec cette section.");
+        const hit = findBlockInTree(target.blocks, blockId);
+        const parentId = hit?.parentId ?? null;
+        let compatible = false;
+        if (parentId) {
+          const parentBlock = findBlockInTree(target.blocks, parentId)?.block;
+          compatible = Boolean(
+            parentBlock && isBlockCompatibleWithParent(parentBlock.type, copy.type),
+          );
+        } else {
+          compatible = isBlockCompatible(target.type, copy.type);
+        }
+        if (!compatible) {
+          notify("Ce bloc n’est pas compatible avec cet emplacement.");
           return;
         }
         const { document: next, inserted } = insertBlock(currentDoc(), loc, copy, {
           afterBlockId: blockId,
+          parentBlockId: parentId,
         });
         if (!inserted) {
-          notify("Limite de blocs atteinte pour cette section.");
+          notify("Limite de blocs atteinte pour cet emplacement.");
           return;
         }
         updateDoc(next, { key: makeId(`paste-block-${blockId}`) });
+        if (parentId) setExpanded((prev) => ({ ...prev, [parentId]: true }));
         selectBlock(loc, copy.id);
       },
       openRenameBlock: (loc, blockId) => {
-        const block = findSection(currentDoc(), loc)?.blocks.find((entry) => entry.id === blockId);
+        const section = findSection(currentDoc(), loc);
+        const block = section ? findBlockInTree(section.blocks, blockId)?.block : null;
         if (!block) return;
         const schema = getBlockSchema(block.type);
         setModal({
@@ -711,6 +781,7 @@ export function ThemeStudio(props: StudioProps) {
     clipboard,
     commitDoc,
     isMobile,
+    market,
     notify,
     selectBlock,
     selectSection,
@@ -1002,7 +1073,15 @@ export function ThemeStudio(props: StudioProps) {
   );
 
   const insertAppBlockSection = useCallback(
-    (block: ThemeAppBlock, target?: { area: "header" | "footer" | "template"; templateId?: string; afterId?: string | null }) => {
+    (
+      block: ThemeAppBlock,
+      target?: {
+        area: "header" | "footer" | "template";
+        templateId?: string;
+        afterId?: string | null;
+        market?: string | null;
+      },
+    ) => {
       const area = target?.area ?? "template";
       const tid = target?.templateId ?? currentTemplate.id;
       const section = newSection("app-block", {
@@ -1011,6 +1090,7 @@ export function ThemeStudio(props: StudioProps) {
           heading: block.name,
           appId: block.appId,
           blockType: block.blockType,
+          ...(target?.market && target.market !== "all" ? { market: target.market } : {}),
         },
       });
       const { document: next, inserted } = insertSection(
@@ -1093,6 +1173,19 @@ export function ThemeStudio(props: StudioProps) {
       notify("Texte appliqué.");
     },
     [selectedSection, selectedLocation, selectedBlock, aiTextTarget, commitDoc, notify],
+  );
+
+  const applyAiSectionModify = useCallback(
+    (settings: Record<string, string | number | boolean>) => {
+      if (!selectedSection || !selectedLocation) return;
+      commitDoc(
+        (doc) =>
+          updateSectionSettings(doc, selectedLocation, settings as Record<string, SettingValue>),
+        { key: makeId("ai-modify") },
+      );
+      notify("Modifications appliquées.");
+    },
+    [selectedSection, selectedLocation, commitDoc, notify],
   );
 
   const applyAiBlocks = useCallback(
@@ -1354,6 +1447,7 @@ export function ThemeStudio(props: StudioProps) {
             selection={activeSelection}
             expanded={expanded}
             clipboard={clipboard}
+            market={market}
             actions={actions}
           />
         );
@@ -1417,8 +1511,21 @@ export function ThemeStudio(props: StudioProps) {
               canAddBlock={(() => {
                 const schema = getSectionSchema(selectedSection.type);
                 if (!schema?.blocks) return false;
-                return selectedSection.blocks.length < schema.blocks.limit;
+                return (
+                  selectedSection.blocks.length < schema.blocks.limit &&
+                  sectionBlockBudget(selectedSection) > 0
+                );
               })()}
+              onAddChildBlock={() =>
+                actions.addBlock(selectedLocation, null, selectedBlock?.id ?? null)
+              }
+              canAddChildBlock={Boolean(
+                selectedBlock &&
+                  getBlockSchema(selectedBlock.type)?.children &&
+                  (selectedBlock.children?.length ?? 0) <
+                    maxChildrenForBlock(selectedBlock) &&
+                  sectionBlockBudget(selectedSection) > 0,
+              )}
             />
           );
         }
@@ -1504,6 +1611,7 @@ export function ThemeStudio(props: StudioProps) {
       case "code":
         return (
           <CodePanel
+            themeId={themeId}
             document={document}
             onApplyDocument={(next) => {
               updateDoc(next, { key: makeId("json-code") });
@@ -1523,10 +1631,12 @@ export function ThemeStudio(props: StudioProps) {
             themeId={themeId}
             template={currentTemplate}
             targetSection={aiBlockSection}
+            modifySection={selectedSection ?? currentTemplate.sections[0] ?? null}
             textTarget={aiTextTarget}
             onApplyText={applyAiText}
             onApplyBlocks={applyAiBlocks}
             onApplySection={applyAiSection}
+            onApplySectionModify={applyAiSectionModify}
           />
         );
     }
@@ -1598,6 +1708,7 @@ export function ThemeStudio(props: StudioProps) {
         }}
         onDuplicateTemplate={duplicateTemplateById}
         onDeleteTemplate={deleteTemplate}
+        onEditResource={(type, id) => setResourceEdit({ type, id })}
         onUndo={undo}
         onRedo={redo}
         onSave={() => void save(true, true)}
@@ -1683,6 +1794,7 @@ export function ThemeStudio(props: StudioProps) {
               area: "template",
               templateId: currentTemplate.id,
               afterId: afterSectionId,
+              market: market !== "all" ? market : null,
             })
           }
         />
@@ -1828,6 +1940,10 @@ export function ThemeStudio(props: StudioProps) {
               }}
               onDuplicateTemplate={duplicateTemplateById}
               onDeleteTemplate={deleteTemplate}
+              onEditResource={(type, id) => {
+                setMobilePageOpen(false);
+                setResourceEdit({ type, id });
+              }}
               onClose={() => setMobilePageOpen(false)}
             />
           </div>
@@ -1923,6 +2039,12 @@ export function ThemeStudio(props: StudioProps) {
       {modal?.kind === "add-section" ? (
         <AddSectionModal
           area={modal.area}
+          market={modal.market ?? null}
+          marketLabel={
+            modal.market && modal.market !== "all"
+              ? marketLabelFor(modal.market)
+              : undefined
+          }
           template={
             modal.area === "template"
               ? document.templates.find((template) => template.id === (modal.templateId ?? currentTemplate.id)) ??
@@ -1932,6 +2054,9 @@ export function ThemeStudio(props: StudioProps) {
           appBlocks={appBlockList}
           onPick={(type) => {
             const section = newSection(type);
+            if (modal.market && modal.market !== "all") {
+              section.settings = { ...section.settings, market: modal.market };
+            }
             const targetTemplateId =
               modal.area === "template" ? modal.templateId ?? currentTemplate.id : undefined;
             const { document: next, inserted } = insertSection(
@@ -1955,6 +2080,7 @@ export function ThemeStudio(props: StudioProps) {
               templateId:
                 modal.area === "template" ? modal.templateId ?? currentTemplate.id : undefined,
               afterId: modal.afterId ?? null,
+              market: modal.market ?? null,
             })
           }
           onClose={() => setModal(null)}
@@ -1986,13 +2112,17 @@ export function ThemeStudio(props: StudioProps) {
             const block = newBlock(type);
             const { document: next, inserted } = insertBlock(documentRef.current, loc, block, {
               afterBlockId: modal.afterBlockId ?? null,
+              parentBlockId: modal.parentBlockId ?? null,
             });
             if (!inserted) {
-              notify("Limite de blocs atteinte pour cette section.");
+              notify("Limite de blocs atteinte pour cet emplacement.");
               setModal(null);
               return;
             }
             updateDoc(next, { key: makeId("add-block") });
+            if (modal.parentBlockId) {
+              setExpanded((prev) => ({ ...prev, [modal.parentBlockId!]: true }));
+            }
             setModal(null);
             selectBlock(loc, block.id);
             notify("Bloc ajouté.");
@@ -2167,6 +2297,20 @@ export function ThemeStudio(props: StudioProps) {
           danger={modal.danger}
           onClose={() => setModal(null)}
           onConfirm={modal.onConfirm}
+        />
+      ) : null}
+
+      {resourceEdit ? (
+        <ResourceEditModal
+          themeId={themeId}
+          type={resourceEdit.type}
+          resourceId={resourceEdit.id}
+          onClose={() => setResourceEdit(null)}
+          onSaved={() => {
+            setResourceEdit(null);
+            notify("Ressource mise à jour.");
+            router.refresh();
+          }}
         />
       ) : null}
 

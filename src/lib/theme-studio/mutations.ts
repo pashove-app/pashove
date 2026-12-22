@@ -2,8 +2,10 @@ import { cloneTemplate, makeId, newTemplate } from "@/lib/theme-editor/defaults"
 import {
   MAX_BLOCKS_PER_SECTION,
   MAX_BLOCKS_PER_TEMPLATE,
+  MAX_BLOCK_DEPTH,
   MAX_SECTIONS_PER_TEMPLATE,
   MAX_TEMPLATES,
+  countBlockTree,
 } from "@/lib/theme-editor/normalize";
 import { STYLE_PRESETS, type ThemePresetId } from "@/lib/theme-editor/defaults";
 import { DEFAULT_PALETTES, getBlockSchema, getSectionSchema } from "@/lib/theme-editor/schema";
@@ -19,6 +21,7 @@ import type {
 } from "@/lib/theme-editor/types";
 import { TEMPLATE_TYPES } from "@/lib/theme-editor/types";
 import {
+  findBlockInTree,
   findSection,
   findTemplate,
   getAreaSections,
@@ -39,6 +42,7 @@ export function cloneBlockCopy(block: ThemeBlockInstance): ThemeBlockInstance {
     ...block,
     id: makeId("block"),
     settings: { ...block.settings },
+    ...(block.children ? { children: block.children.map(cloneBlockCopy) } : {}),
   };
 }
 
@@ -238,7 +242,7 @@ export function clearSectionOverrides(
 }
 
 /* ------------------------------------------------------------------ *
- *  Blocs
+ *  Blocs (y compris blocs imbriqués)
  * ------------------------------------------------------------------ */
 
 export function maxBlocksForSection(section: ThemeSectionInstance): number {
@@ -247,10 +251,135 @@ export function maxBlocksForSection(section: ThemeSectionInstance): number {
   return Math.min(limit || MAX_BLOCKS_PER_SECTION, MAX_BLOCKS_PER_SECTION);
 }
 
+export function maxChildrenForBlock(block: ThemeBlockInstance): number {
+  const schema = getBlockSchema(block.type);
+  return schema?.children?.limit ?? 0;
+}
+
 export function isBlockCompatible(sectionType: string, blockType: string): boolean {
   const schema = getSectionSchema(sectionType);
   if (!schema?.blocks) return false;
   return schema.blocks.allowed.includes(blockType) && Boolean(getBlockSchema(blockType));
+}
+
+export function isBlockCompatibleWithParent(
+  parentBlockType: string,
+  blockType: string,
+): boolean {
+  const schema = getBlockSchema(parentBlockType);
+  if (!schema?.children) return false;
+  return schema.children.allowed.includes(blockType) && Boolean(getBlockSchema(blockType));
+}
+
+export function sectionBlockBudget(section: ThemeSectionInstance): number {
+  return Math.max(0, MAX_BLOCKS_PER_SECTION - countBlockTree(section.blocks));
+}
+
+function mapBlockTree(
+  blocks: ThemeBlockInstance[],
+  fn: (block: ThemeBlockInstance) => ThemeBlockInstance,
+): ThemeBlockInstance[] {
+  return blocks.map((block) => {
+    const mapped = fn(block);
+    if (mapped.children?.length) {
+      return { ...mapped, children: mapBlockTree(mapped.children, fn) };
+    }
+    return mapped;
+  });
+}
+
+function removeFromTree(
+  blocks: ThemeBlockInstance[],
+  blockId: string,
+): { blocks: ThemeBlockInstance[]; removed: ThemeBlockInstance | null } {
+  const index = blocks.findIndex((block) => block.id === blockId);
+  if (index >= 0) {
+    return {
+      blocks: blocks.filter((_, position) => position !== index),
+      removed: blocks[index],
+    };
+  }
+  for (let position = 0; position < blocks.length; position += 1) {
+    const block = blocks[position];
+    if (!block.children?.length) continue;
+    const nested = removeFromTree(block.children, blockId);
+    if (nested.removed) {
+      const next = [...blocks];
+      next[position] = { ...block, children: nested.blocks };
+      return { blocks: next, removed: nested.removed };
+    }
+  }
+  return { blocks, removed: null };
+}
+
+/** Remplace la liste d'enfants d'un bloc (ou la liste racine si `parentId` est nul). */
+function withContainerList(
+  blocks: ThemeBlockInstance[],
+  parentId: string | null | undefined,
+  updater: (list: ThemeBlockInstance[]) => ThemeBlockInstance[],
+): { blocks: ThemeBlockInstance[]; found: boolean } {
+  if (!parentId) return { blocks: updater(blocks), found: true };
+  for (let position = 0; position < blocks.length; position += 1) {
+    const block = blocks[position];
+    if (block.id === parentId) {
+      const next = [...blocks];
+      next[position] = { ...block, children: updater(block.children ?? []) };
+      return { blocks: next, found: true };
+    }
+    if (block.children?.length) {
+      const nested = withContainerList(block.children, parentId, updater);
+      if (nested.found) {
+        const next = [...blocks];
+        next[position] = { ...block, children: nested.blocks };
+        return { blocks: next, found: true };
+      }
+    }
+  }
+  return { blocks, found: false };
+}
+
+function blockSubtreeHeight(block: ThemeBlockInstance): number {
+  if (!block.children?.length) return 1;
+  return 1 + Math.max(...block.children.map(blockSubtreeHeight));
+}
+
+function blockContainsId(block: ThemeBlockInstance, id: string): boolean {
+  if (block.id === id) return true;
+  return (block.children ?? []).some((child) => blockContainsId(child, id));
+}
+
+type ContainerRules = {
+  allowed: string[];
+  limit: number;
+  count: number;
+  /** Profondeur du parent (0 = racine). */
+  depth: number;
+};
+
+function containerRules(
+  section: ThemeSectionInstance,
+  parentId: string | null,
+): ContainerRules | null {
+  if (!parentId) {
+    const schema = getSectionSchema(section.type);
+    if (!schema?.blocks) return null;
+    return {
+      allowed: schema.blocks.allowed,
+      limit: maxBlocksForSection(section),
+      count: section.blocks.length,
+      depth: 0,
+    };
+  }
+  const hit = findBlockInTree(section.blocks, parentId);
+  if (!hit) return null;
+  const schema = getBlockSchema(hit.block.type);
+  if (!schema?.children) return null;
+  return {
+    allowed: schema.children.allowed,
+    limit: schema.children.limit,
+    count: hit.block.children?.length ?? 0,
+    depth: hit.depth,
+  };
 }
 
 export function updateBlockSettings(
@@ -261,7 +390,7 @@ export function updateBlockSettings(
 ): ThemeDocument {
   return replaceSection(document, location, (section) => ({
     ...section,
-    blocks: section.blocks.map((block) =>
+    blocks: mapBlockTree(section.blocks, (block) =>
       block.id === blockId
         ? { ...block, settings: { ...block.settings, ...patch } }
         : block,
@@ -278,7 +407,7 @@ export function renameBlock(
   const trimmed = name.trim().slice(0, 80);
   return replaceSection(document, location, (section) => ({
     ...section,
-    blocks: section.blocks.map((block) =>
+    blocks: mapBlockTree(section.blocks, (block) =>
       block.id === blockId ? { ...block, name: trimmed || undefined } : block,
     ),
   }));
@@ -292,7 +421,7 @@ export function setBlockVisible(
 ): ThemeDocument {
   return replaceSection(document, location, (section) => ({
     ...section,
-    blocks: section.blocks.map((block) =>
+    blocks: mapBlockTree(section.blocks, (block) =>
       block.id === blockId ? { ...block, visible } : block,
     ),
   }));
@@ -304,8 +433,9 @@ export function removeBlock(
   blockId: string,
 ): ThemeDocument {
   return replaceSection(document, location, (section) => {
-    if (!section.blocks.some((block) => block.id === blockId)) return section;
-    return { ...section, blocks: section.blocks.filter((block) => block.id !== blockId) };
+    const result = removeFromTree(section.blocks, blockId);
+    if (!result.removed) return section;
+    return { ...section, blocks: result.blocks };
   });
 }
 
@@ -313,32 +443,52 @@ export function insertBlock(
   document: ThemeDocument,
   location: SectionLocation,
   block: ThemeBlockInstance,
-  options: { afterBlockId?: string | null; index?: number } = {},
+  options: {
+    afterBlockId?: string | null;
+    index?: number;
+    parentBlockId?: string | null;
+  } = {},
 ): { document: ThemeDocument; inserted: boolean } {
   const section = findSection(document, location);
   if (!section) return { document, inserted: false };
-  if (!isBlockCompatible(section.type, block.type)) {
+
+  const afterHit = options.afterBlockId
+    ? findBlockInTree(section.blocks, options.afterBlockId)
+    : null;
+  const parentId =
+    options.parentBlockId !== undefined
+      ? options.parentBlockId
+      : afterHit?.parentId ?? null;
+
+  const rules = containerRules(section, parentId);
+  if (!rules) return { document, inserted: false };
+  if (!rules.allowed.includes(block.type) || !getBlockSchema(block.type)) {
     return { document, inserted: false };
   }
-  if (section.blocks.length >= maxBlocksForSection(section)) {
+  if (rules.count >= rules.limit) return { document, inserted: false };
+  if (countBlockTree(section.blocks) >= MAX_BLOCKS_PER_SECTION) {
     return { document, inserted: false };
   }
+  const depth = rules.depth + blockSubtreeHeight(block);
+  if (depth > MAX_BLOCK_DEPTH) return { document, inserted: false };
 
-  let index = section.blocks.length;
-  if (typeof options.index === "number") {
-    index = Math.max(0, Math.min(section.blocks.length, options.index));
-  } else if (options.afterBlockId) {
-    const found = section.blocks.findIndex((entry) => entry.id === options.afterBlockId);
-    if (found >= 0) index = found + 1;
-  }
+  const applyInsert = (list: ThemeBlockInstance[]) => {
+    let index = list.length;
+    if (typeof options.index === "number") {
+      index = Math.max(0, Math.min(list.length, options.index));
+    } else if (afterHit && (afterHit.parentId ?? null) === (parentId ?? null)) {
+      index = afterHit.index + 1;
+    }
+    return [...list.slice(0, index), block, ...list.slice(index)];
+  };
 
-  const next = [
-    ...section.blocks.slice(0, index),
-    block,
-    ...section.blocks.slice(index),
-  ];
+  const result = withContainerList(section.blocks, parentId, applyInsert);
+  if (!result.found) return { document, inserted: false };
   return {
-    document: replaceSection(document, location, (entry) => ({ ...entry, blocks: next })),
+    document: replaceSection(document, location, (entry) => ({
+      ...entry,
+      blocks: result.blocks,
+    })),
     inserted: true,
   };
 }
@@ -350,12 +500,13 @@ export function duplicateBlock(
 ): { document: ThemeDocument; block: ThemeBlockInstance | null } {
   const section = findSection(document, location);
   if (!section) return { document, block: null };
-  const index = section.blocks.findIndex((block) => block.id === blockId);
-  if (index < 0) return { document, block: null };
+  const hit = findBlockInTree(section.blocks, blockId);
+  if (!hit) return { document, block: null };
 
-  const copy = cloneBlockCopy(section.blocks[index]);
+  const copy = cloneBlockCopy(hit.block);
   const { document: next, inserted } = insertBlock(document, location, copy, {
-    index: index + 1,
+    afterBlockId: blockId,
+    parentBlockId: hit.parentId ?? null,
   });
   return inserted ? { document: next, block: copy } : { document, block: null };
 }
@@ -363,45 +514,75 @@ export function duplicateBlock(
 export function moveBlock(
   document: ThemeDocument,
   from: { location: SectionLocation; blockId: string },
-  to: { location: SectionLocation; index: number },
+  to: { location: SectionLocation; index: number; parentBlockId?: string | null },
 ): ThemeDocument {
   const source = findSection(document, from.location);
   const target = findSection(document, to.location);
   if (!source || !target) return document;
 
-  const fromIndex = source.blocks.findIndex((block) => block.id === from.blockId);
-  if (fromIndex < 0) return document;
-  const block = source.blocks[fromIndex];
+  const hit = findBlockInTree(source.blocks, from.blockId);
+  if (!hit) return document;
+  const block = hit.block;
+  const fromParentId = hit.parentId ?? null;
+  const toParentId = to.parentBlockId ?? null;
 
   const sameSection =
     from.location.sectionId === to.location.sectionId &&
     from.location.area === to.location.area &&
-    from.location.templateId === to.location.templateId;
+    (from.location.templateId ?? "") === (to.location.templateId ?? "");
+  const sameContainer = sameSection && fromParentId === toParentId;
 
-  if (sameSection) {
-    const targetIndex = Math.max(0, Math.min(source.blocks.length - 1, to.index));
-    if (targetIndex === fromIndex) return document;
-    const blocks = [...source.blocks];
-    const [item] = blocks.splice(fromIndex, 1);
-    blocks.splice(targetIndex, 0, item);
-    return replaceSection(document, from.location, (section) => ({ ...section, blocks }));
+  if (sameContainer) {
+    if (toParentId && blockContainsId(block, toParentId)) return document;
+    const result = withContainerList(source.blocks, toParentId, (list) => {
+      const fromIndex = list.findIndex((entry) => entry.id === block.id);
+      if (fromIndex < 0) return list;
+      const targetIndex = Math.max(0, Math.min(list.length - 1, to.index));
+      if (targetIndex === fromIndex) return list;
+      const next = [...list];
+      const [item] = next.splice(fromIndex, 1);
+      next.splice(targetIndex, 0, item);
+      return next;
+    });
+    if (result.blocks === source.blocks) return document;
+    return replaceSection(document, from.location, (section) => ({
+      ...section,
+      blocks: result.blocks,
+    }));
   }
 
-  if (!isBlockCompatible(target.type, block.type)) return document;
-  if (target.blocks.length >= maxBlocksForSection(target)) return document;
+  if (toParentId && blockContainsId(block, toParentId)) return document;
 
-  const withoutBlock = replaceSection(document, from.location, (section) => ({
+  const rules = containerRules(target, toParentId);
+  if (!rules) return document;
+  if (!rules.allowed.includes(block.type)) return document;
+  if (rules.count >= rules.limit) return document;
+  if (!sameSection && countBlockTree(target.blocks) >= MAX_BLOCKS_PER_SECTION) {
+    return document;
+  }
+  if (rules.depth + blockSubtreeHeight(block) > MAX_BLOCK_DEPTH) return document;
+
+  // Retire le bloc de sa section d'origine, puis l'insère à la fin ou à l'index demandé.
+  const without = replaceSection(document, from.location, (section) => ({
     ...section,
-    blocks: section.blocks.filter((entry) => entry.id !== from.blockId),
+    blocks: removeFromTree(section.blocks, from.blockId).blocks,
   }));
-  const index = Math.max(0, Math.min(target.blocks.length, to.index));
-  return replaceSection(withoutBlock, to.location, (section) => ({
+
+  const targetSection = findSection(without, to.location);
+  if (!targetSection) return document;
+  const targetRules = containerRules(targetSection, toParentId);
+  if (!targetRules) return document;
+
+  const applyInsert = (list: ThemeBlockInstance[]) => {
+    const index = Math.max(0, Math.min(list.length, to.index));
+    return [...list.slice(0, index), block, ...list.slice(index)];
+  };
+  const result = withContainerList(targetSection.blocks, toParentId, applyInsert);
+  if (!result.found) return document;
+
+  return replaceSection(without, to.location, (section) => ({
     ...section,
-    blocks: [
-      ...section.blocks.slice(0, index),
-      block,
-      ...section.blocks.slice(index),
-    ],
+    blocks: result.blocks,
   }));
 }
 
@@ -413,12 +594,18 @@ export function moveBlockBy(
 ): ThemeDocument {
   const section = findSection(document, location);
   if (!section) return document;
-  const index = section.blocks.findIndex((block) => block.id === blockId);
-  if (index < 0) return document;
-  return moveBlock(document, { location, blockId }, {
-    location,
-    index: Math.max(0, Math.min(section.blocks.length - 1, index + delta)),
-  });
+  const hit = findBlockInTree(section.blocks, blockId);
+  if (!hit) return document;
+  const siblings = hit.siblings;
+  return moveBlock(
+    document,
+    { location, blockId },
+    {
+      location,
+      index: Math.max(0, Math.min(siblings.length - 1, hit.index + delta)),
+      parentBlockId: hit.parentId ?? null,
+    },
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -599,15 +786,15 @@ export function duplicateTemplate(
 }
 
 export function templateBlockCount(template: ThemeTemplate): number {
-  return template.sections.reduce((sum, section) => sum + section.blocks.length, 0);
+  return template.sections.reduce((sum, section) => sum + countBlockTree(section.blocks), 0);
 }
 
 export function documentBlockCount(document: ThemeDocument): number {
   return document.templates.reduce(
     (sum, template) => sum + templateBlockCount(template),
     0,
-  ) + document.header.reduce((sum, section) => sum + section.blocks.length, 0)
-    + document.footer.reduce((sum, section) => sum + section.blocks.length, 0);
+  ) + document.header.reduce((sum, section) => sum + countBlockTree(section.blocks), 0)
+    + document.footer.reduce((sum, section) => sum + countBlockTree(section.blocks), 0);
 }
 
 export function blockBudgetLeft(document: ThemeDocument): number {

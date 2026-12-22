@@ -60,6 +60,7 @@ export function TopBar({
   onRenameTemplate,
   onDuplicateTemplate,
   onDeleteTemplate,
+  onEditResource,
   onUndo,
   onRedo,
   onSave,
@@ -98,6 +99,7 @@ export function TopBar({
   onRenameTemplate: (templateId: string) => void;
   onDuplicateTemplate: (templateId: string) => void;
   onDeleteTemplate: (templateId: string) => void;
+  onEditResource?: (type: "product" | "collection" | "page" | "article", id: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onSave: () => void;
@@ -329,6 +331,7 @@ export function TopBar({
                     onDuplicateTemplate(templateId);
                   }}
                   onDeleteTemplate={onDeleteTemplate}
+                  onEditResource={onEditResource}
                   onClose={close}
                 />
               </div>

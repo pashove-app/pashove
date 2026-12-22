@@ -43,7 +43,7 @@ export function newBlock(
   overrides: Partial<ThemeBlockInstance> = {},
 ): ThemeBlockInstance {
   const schema = getBlockSchema(type);
-  return {
+  const block: ThemeBlockInstance = {
     id: overrides.id ?? makeId("block"),
     type,
     visible: overrides.visible ?? true,
@@ -52,6 +52,11 @@ export function newBlock(
       ...(overrides.settings ?? {}),
     },
   };
+  if (overrides.name) block.name = overrides.name;
+  if (schema?.children || overrides.children) {
+    block.children = overrides.children ?? [];
+  }
+  return block;
 }
 
 export function newSection(
@@ -1129,16 +1134,21 @@ export function newTemplate(
   };
 }
 
+function cloneBlockTree(block: ThemeBlockInstance): ThemeBlockInstance {
+  return {
+    ...block,
+    id: makeId("block"),
+    settings: { ...block.settings },
+    ...(block.children ? { children: block.children.map(cloneBlockTree) } : {}),
+  };
+}
+
 function cloneSection(entry: ThemeSectionInstance): ThemeSectionInstance {
   return {
     ...entry,
     id: makeId("section"),
     settings: { ...entry.settings },
-    blocks: entry.blocks.map((block) => ({
-      ...block,
-      id: makeId("block"),
-      settings: { ...block.settings },
-    })),
+    blocks: entry.blocks.map(cloneBlockTree),
   };
 }
 

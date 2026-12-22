@@ -72,6 +72,10 @@ le document publié.
 | 10 | Code : JSON du thème, CSS personnalisé, contrôle qualité, export | ✅ |
 | 11 | Nettoyage : suppression de l’ancien éditeur et de ses composants | ⏳ après validation |
 
+> Mise à jour 21/12 : les points 1 à 10 sont complétés par l’étape 2 ci-dessous
+> (blocs imbriqués, marchés, édition des ressources, fichiers du thème, IA
+> « modifier »).
+
 ### Détail de ce qui est livré
 
 - **Coquille** : barre supérieure complète (menu du thème, marché avec recherche,
@@ -127,44 +131,44 @@ le document publié.
   global, contrôle qualité du thème (erreurs/avertissements/infos cliquables),
   export JSON.
 
+## Étape 2 — fonctionnalités avancées (21/12/2026)
+
+- **Blocs imbriqués** : nouveau bloc `group` (jusqu’à 8 niveaux, 8 enfants par
+  groupe) et nouveaux blocs primitifs `heading`, `text`, `button`, `image` ;
+  nouvelle section « Blocs libres » (`blocks`). Normalisation récursive bornée
+  (profondeur 8, 1 250 blocs par modèle, 40 par section), arborescence
+  imbriquée dans la structure avec chevrons, ajout d’enfants, menus et
+  glisser-déposer (dépôt dans un groupe ou entre frères), liste des contenus
+  dans le panneau de réglages du groupe, rendu récursif dans l’aperçu et la
+  vitrine. Tests moteur + rendu SSR dédiés.
+- **Personnalisations par marché** : le marché sélectionné pilote la création
+  de sections (« Ajouter une section pour le Ghana »), les sections sont
+  filtrées par marché dans la structure, l’aperçu et la **vitrine** (le marché
+  de la vitrine est déduit du pays de la boutique, sinon International). Les
+  sections communes restent visibles partout ; chaque section marché porte un
+  badge dans la structure.
+- **Édition des ressources dans l’éditeur** : crayon sur chaque produit,
+  collection, page et article dans le sélecteur de pages ; l’édition
+  (nom, description, prix, prix barré, stock, statut, étiquettes / titre,
+  contenu Markdown, extrait) passe par
+  `/api/themes/[id]/resources/[type]/[resourceId]`, s’applique à la vraie
+  ressource et rafraîchit l’aperçu.
+- **Code Editor avancé** : onglet **Fichiers** (table `theme_assets`) avec
+  création, édition, suppression et types CSS / JS / HTML / Liquid / JSON /
+  texte ; API `/api/themes/[id]/assets`. Le rendu Liquid n’est toujours pas
+  exécuté côté vitrine (choix de sécurité).
+- **IA** : nouvelle action serveur `modify` (modification d’une section par
+  instruction libre, validation stricte des champs et types), bouton
+  « Adapter cette section pour mobile » (instruction guidée), bouton
+  « Réinitialiser » sur les propositions.
+
 ## Reste à faire avant de supprimer l’ancien éditeur
 
-1. **Blocs imbriqués** (niveau modèle, normalisation, arborescence, rendu) —
-   le modèle actuel est plat ; les sections composées utilisent leurs blocs
-   (diapositives, colonnes, témoignages, FAQ…).
-2. **Personnalisations par marché** (`theme_market_overrides`) — aujourd’hui
-   le marché change l’aperçu (devise, pays, paiements) et la visibilité par
-   section ; il manque des surcharges de sections propres à un marché.
-3. **Gestion des ressources dans l’éditeur** — les sélecteurs choisissent des
-   produits/collections/pages/articles existants ; l’édition directe d’un
-   produit ou d’une collection depuis l’éditeur reste à brancher.
-4. **Code Editor avancé** — fichiers `assets/`, `snippets/`, `locales/` et
-   Liquid ; le panneau Code actuel couvre JSON, CSS et contrôle qualité.
-5. **IA** : modification d’une section par instruction libre, adaptation
-   mobile guidée, réinitialisation d’une génération.
-6. **Tests E2E** à rejouer avec un compte de test sur le parcours Studio, puis
-   suppression des fichiers de l’ancien éditeur (`src/components/theme-editor`,
-   route `/app/themes/[id]/editor`, ancien `theme-editor.tsx`).
-
-## Ce qui est conservé de l’existant
-
-- Schémas des 46 sections et des blocs (`src/lib/theme-editor/schema.ts`).
-- Moteur de rendu partagé éditeur ↔ vitrine (`src/components/theme-renderer`).
-- Normalisation, presets, marchés, médias, API thèmes, RPC Supabase.
-- Tests Jest existants.
-
-## Extensions rétro-compatibles du modèle
-
-- **Sources dynamiques** : nouvelle référence `{ $source: { owner, attribute,
-  fallback } }` en plus du `$metafield` historique. Résolue par le moteur de
-  rendu à partir des données réelles du contexte (produit, collection, page,
-  article, boutique).
-- **Champs conditionnels** : `visibleIf` optionnel sur `FieldSchema`.
-- **Palettes / schémas** : jusqu’à 21 schémas de couleurs par thème.
-
-## Vérifications
-
-- `npx tsc --noEmit`
-- `npx jest` (moteur V4 + tests existants)
-- `npm run build`
-- Parcours manuel sur `/fr/app/themes/[id]/studio`
+1. **Validation manuelle / E2E** avec un compte de test sur le parcours Studio
+   (les tests E2E sont réécrits mais n’ont pas pu être exécutés ici faute de
+   compte de test).
+2. **Suppression de l’ancien éditeur** : `src/components/theme-editor`,
+   route `/app/themes/[id]/editor`, `src/components/theme/theme-editor.tsx` et
+   tests associés, une fois la validation faite.
+3. **Mise à jour de sécurité Next.js 16.4.2** recommandée par le CLI (non
+   exécutée : commande externe refusée par la politique d’exécution).

@@ -110,8 +110,8 @@ export type StudioClipboard =
   | null;
 
 export type StudioModal =
-  | { kind: "add-section"; area: "header" | "footer" | "template"; templateId?: string; afterId?: string | null }
-  | { kind: "add-block"; area: "header" | "footer" | "template"; templateId?: string; sectionId: string; afterBlockId?: string | null }
+  | { kind: "add-section"; area: "header" | "footer" | "template"; templateId?: string; afterId?: string | null; market?: string | null }
+  | { kind: "add-block"; area: "header" | "footer" | "template"; templateId?: string; sectionId: string; afterBlockId?: string | null; parentBlockId?: string | null }
   | { kind: "new-template"; type: import("@/lib/theme-editor/types").ThemeTemplateType }
   | { kind: "assign-template"; templateId: string }
   | { kind: "rename-section"; location: import("@/lib/theme-studio/selection").SectionLocation; current: string }

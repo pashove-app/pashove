@@ -318,6 +318,6 @@ export function marketMatches(
   market: string | undefined,
 ): boolean {
   const value = settingString(section.settings, "market", "all");
-  if (!value || value === "all" || !market) return true;
+  if (!value || value === "all" || !market || market === "all") return true;
   return value === market;
 }

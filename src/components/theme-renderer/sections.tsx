@@ -113,6 +113,7 @@ function BlockSlot({
   children,
   className,
   style,
+  onSelect,
 }: {
   section: ThemeSectionInstance;
   block: ThemeBlockInstance;
@@ -120,6 +121,8 @@ function BlockSlot({
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
+  /** Conteneur (groupe) : sélection au clic sur le fond, enfants cliquables. */
+  onSelect?: () => void;
 }) {
   const selected = flags.selectedBlockId === block.id;
 
@@ -133,9 +136,18 @@ function BlockSlot({
         outline: selected ? "2px solid #2F5CFF" : undefined,
         outlineOffset: selected ? 3 : undefined,
       }}
+      onClick={
+        flags.editable && onSelect
+          ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onSelect();
+            }
+          : undefined
+      }
     >
       {children}
-      {flags.editable ? (
+      {flags.editable && !onSelect ? (
         <button
           type="button"
           aria-label={`Sélectionner le bloc ${block.type}`}
@@ -886,6 +898,216 @@ function collectionCards(section: ThemeSectionInstance, context: ThemeRenderCont
  *  Rendu par type
  * ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ *
+ *  Blocs génériques et imbriqués (section « blocks »)
+ * ------------------------------------------------------------------ */
+
+function blockLayoutStyle(
+  layout: string,
+  gap: number,
+  align: string,
+  mobile: boolean,
+): CSSProperties {
+  const alignItems =
+    align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
+  const justifyItems =
+    align === "center" ? "center" : align === "right" ? "end" : "start";
+  const base: CSSProperties = {
+    width: "100%",
+    gap: `${gap}px`,
+    textAlign: align as CSSProperties["textAlign"],
+  };
+  if (layout === "row") {
+    return {
+      ...base,
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent:
+        align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start",
+    };
+  }
+  if (layout === "grid2" || layout === "grid3") {
+    const count = mobile ? 1 : layout === "grid2" ? 2 : 3;
+    return {
+      ...base,
+      display: "grid",
+      gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
+      alignItems,
+      justifyItems,
+    };
+  }
+  return { ...base, display: "grid", alignItems, justifyItems };
+}
+
+function renderGenericBlockTree({
+  section,
+  block,
+  settings,
+  context,
+  flags,
+  depth,
+}: {
+  section: ThemeSectionInstance;
+  block: ThemeBlockInstance;
+  settings: ThemeSettings;
+  context: ThemeRenderContext;
+  flags: ThemeRenderFlags;
+  depth: number;
+}): ReactNode {
+  if (!block.visible) return null;
+  const align = blockText(block, "align", context, "left");
+  const justify =
+    align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
+
+  if (block.type === "heading") {
+    const tag = blockText(block, "level", context, "h2");
+    const size = blockText(block, "size", context, "lg");
+    const fontSize =
+      size === "sm" ? "1.15rem" : size === "md" ? "1.55rem" : size === "xl" ? "clamp(2.2rem, 5cqw, 3.4rem)" : "clamp(1.8rem, 3.6cqw, 2.5rem)";
+    const Tag = (["h1", "h2", "h3", "h4"].includes(tag) ? tag : "h2") as "h1" | "h2" | "h3" | "h4";
+    return (
+      <BlockSlot section={section} block={block} flags={flags}>
+        <Tag
+          style={{
+            margin: 0,
+            fontFamily: "var(--s-heading-font)",
+            fontWeight: Number(settingString(section.settings, "headingWeight", String(settings.headingWeight))) as CSSProperties["fontWeight"],
+            fontSize,
+            lineHeight: 1.12,
+            textAlign: align as CSSProperties["textAlign"],
+            color: blockText(block, "textColor", context) || undefined,
+          }}
+        >
+          {blockText(block, "heading", context)}
+        </Tag>
+      </BlockSlot>
+    );
+  }
+
+  if (block.type === "text") {
+    const size = blockText(block, "size", context, "md");
+    const fontSize = size === "sm" ? "0.82rem" : size === "lg" ? "1.05rem" : "0.92rem";
+    return (
+      <BlockSlot section={section} block={block} flags={flags}>
+        <div
+          style={{
+            fontSize,
+            textAlign: align as CSSProperties["textAlign"],
+            color: blockText(block, "textColor", context) || undefined,
+          }}
+        >
+          <Prose text={blockText(block, "text", context)} />
+        </div>
+      </BlockSlot>
+    );
+  }
+
+  if (block.type === "button") {
+    const label = blockText(block, "label", context);
+    if (!label) return null;
+    return (
+      <BlockSlot section={section} block={block} flags={flags}>
+        <div style={{ display: "flex", justifyContent: justify, width: "100%" }}>
+          <CtaLink
+            label={label}
+            href={blockText(block, "link", context)}
+            context={context}
+            secondary={blockText(block, "style", context, "primary") === "secondary"}
+          />
+        </div>
+      </BlockSlot>
+    );
+  }
+
+  if (block.type === "image") {
+    const src = blockText(block, "imageUrl", context);
+    if (!src) {
+      return flags.editable ? (
+        <BlockSlot section={section} block={block} flags={flags}>
+          <Prose text="Choisis une image pour ce bloc dans ses réglages." />
+        </BlockSlot>
+      ) : null;
+    }
+    const media = (
+      <SmartImage
+        src={src}
+        alt={blockText(block, "alt", context)}
+        ratio="16:9"
+        radius={settings.mediaRadius}
+      />
+    );
+    const link = blockText(block, "link", context);
+    return (
+      <BlockSlot section={section} block={block} flags={flags}>
+        <figure style={{ margin: 0, width: "100%" }}>
+          {flags.editable || !link ? media : <a href={resolveHref(link, context)}>{media}</a>}
+          {blockText(block, "caption", context) ? (
+            <figcaption style={{ marginTop: 8, fontSize: "0.72rem", color: "var(--s-muted, var(--t-muted))", textAlign: "center" }}>
+              {blockText(block, "caption", context)}
+            </figcaption>
+          ) : null}
+        </figure>
+      </BlockSlot>
+    );
+  }
+
+  if (block.type === "group") {
+    const layout = blockText(block, "layout", context, "stack");
+    const gap = settingNumber(block.settings, "gap", 16);
+    const divider = settingBoolean(block.settings, "showDivider", false);
+    const children = (block.children ?? []).filter((child) => child.visible);
+    return (
+      <BlockSlot
+        section={section}
+        block={block}
+        flags={flags}
+        onSelect={
+          flags.editable
+            ? () => flags.onSelectBlock?.(section.id, block.id)
+            : undefined
+        }
+      >
+        <div
+          className={blockText(block, "cssClass", context) || undefined}
+          style={{
+            ...blockLayoutStyle(layout, gap, align, flags.device === "mobile"),
+            borderTop: divider ? "1px solid var(--s-border, var(--t-border))" : undefined,
+            paddingTop: divider ? 16 : undefined,
+          }}
+        >
+          {children.length === 0 && flags.editable ? (
+            <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--s-muted, var(--t-muted))", textAlign: "center", border: "1px dashed var(--s-border, var(--t-border))", borderRadius: 12, padding: "1rem" }}>
+              Groupe vide — ajoute des contenus dans le panneau de gauche (niveau {depth}).
+            </p>
+          ) : (
+            children.map((child) => (
+              <div
+                key={child.id}
+                style={{
+                  width: layout === "row" ? undefined : "100%",
+                  display: layout === "row" ? "inline-flex" : "block",
+                }}
+              >
+                {renderGenericBlockTree({
+                  section,
+                  block: child,
+                  settings,
+                  context,
+                  flags,
+                  depth: depth + 1,
+                })}
+              </div>
+            ))
+          )}
+        </div>
+      </BlockSlot>
+    );
+  }
+
+  return null;
+}
+
 function renderBody({ section, settings, context, flags }: SectionProps): ReactNode {
   const type = section.type;
   const align = text(section, "textAlign", context, "left");
@@ -1208,6 +1430,51 @@ function renderBody({ section, settings, context, flags }: SectionProps): ReactN
           <div style={{ marginTop: 18 }}><Gallery section={section} settings={settings} context={context} flags={flags} /></div>
         </div>
       );
+
+    case "blocks": {
+      const layout = text(section, "blocksLayout", context, "stack");
+      const gap = num(section, "blocksGap", 16);
+      return (
+        <div style={{ width: "100%" }}>
+          {headingBlock}
+          {text(section, "text", context) ? (
+            <div style={{ marginTop: 14 }}>
+              <Prose text={text(section, "text", context)} />
+            </div>
+          ) : null}
+          <div
+            style={{
+              ...blockLayoutStyle(layout, gap, "left", flags.device === "mobile"),
+              marginTop: text(section, "heading", context) || text(section, "text", context) ? 24 : 0,
+            }}
+          >
+            {blocks.map((block) => (
+              <div
+                key={block.id}
+                style={{
+                  width: layout === "row" ? undefined : "100%",
+                  display: layout === "row" ? "inline-flex" : "block",
+                }}
+              >
+                {renderGenericBlockTree({
+                  section,
+                  block,
+                  settings,
+                  context,
+                  flags,
+                  depth: 1,
+                })}
+              </div>
+            ))}
+            {blocks.length === 0 && flags.editable ? (
+              <div style={{ border: "1px dashed var(--s-border, var(--t-border))", borderRadius: 16, padding: "1.5rem", textAlign: "center", fontSize: "0.8rem", color: "var(--s-muted, var(--t-muted))" }}>
+                Ajoute un bloc (titre, texte, bouton, image ou groupe) depuis le panneau de gauche.
+              </div>
+            ) : null}
+          </div>
+        </div>
+      );
+    }
 
     case "rich-text":
     case "custom-section": {

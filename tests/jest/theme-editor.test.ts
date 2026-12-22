@@ -188,12 +188,16 @@ describe("catalogue et placeholders", () => {
   it("accepte tous les types de sections du catalogue", () => {
     const document = createThemeDocument("dawn");
     const sections = SECTION_SCHEMAS.map((schema) => newSection(schema.type));
-    const extraTemplates = [0, 1].map((index) => ({
-      id: `page-showcase-${index}`,
-      type: "page" as const,
-      name: `Vitrine ${index + 1}`,
-      sections: sections.slice(index * 23, index * 23 + 23),
-    }));
+    const chunkSize = 20;
+    const extraTemplates = Array.from(
+      { length: Math.ceil(sections.length / chunkSize) },
+      (_, index) => ({
+        id: `page-showcase-${index}`,
+        type: "page" as const,
+        name: `Vitrine ${index + 1}`,
+        sections: sections.slice(index * chunkSize, index * chunkSize + chunkSize),
+      }),
+    );
 
     const normalized = normalizeDocument({
       ...document,

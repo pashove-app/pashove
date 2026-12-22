@@ -13,16 +13,22 @@ import {
   DeepSeekError,
   isDeepSeekConfigured,
 } from "@/lib/studio/deepseek";
-import { parseAiJson, sanitizeBlocks, sanitizeSection } from "@/lib/theme-studio/ai";
+import {
+  parseAiJson,
+  sanitizeBlocks,
+  sanitizeSection,
+  sanitizeSectionSettings,
+} from "@/lib/theme-studio/ai";
 
 export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({
-  action: z.enum(["text", "block", "section", "suggest"]),
+  action: z.enum(["text", "block", "section", "modify", "suggest"]),
   prompt: z.string().trim().max(1200).default(""),
   currentText: z.string().max(2000).optional(),
   fieldLabel: z.string().max(120).optional(),
   sectionType: z.string().max(60).optional(),
+  sectionData: z.string().max(12000).optional(),
   templateType: z.string().max(40).optional(),
   pageSummary: z.string().max(2000).optional(),
 });
@@ -138,6 +144,64 @@ Réponds en JSON : {"blocks":[{"type":"<type autorisé>","settings":{...}}]}. Ma
         return NextResponse.json({ error: "ai_invalid_response" }, { status: 502 });
       }
       return NextResponse.json({ data: { blocks } });
+    }
+
+    if (body.action === "modify") {
+      const sectionType = body.sectionType ?? "";
+      const schema = getSectionSchema(sectionType);
+      if (!schema) {
+        return NextResponse.json({ error: "invalid_section" }, { status: 422 });
+      }
+      if (!body.prompt) {
+        return NextResponse.json({ error: "empty_prompt" }, { status: 422 });
+      }
+      const editableFields = schema.fields
+        .filter(
+          (field) =>
+            field.tab !== "advanced" &&
+            field.tab !== "visibility" &&
+            !["css", "html", "liquid", "image", "image_picker", "video", "palette", "color_scheme", "color_palette", "heading", "info", "paragraph"].includes(
+              field.type,
+            ),
+        )
+        .map((field) => {
+          const options = field.options?.length
+            ? ` — valeurs : ${field.options.map((option) => option.value).join(", ")}`
+            : "";
+          const type =
+            field.type === "toggle" || field.type === "checkbox"
+              ? "boolean"
+              : field.type === "number" || field.type === "range"
+                ? "number"
+                : "string";
+          return `- ${field.key} (${type}) : ${field.label}${options}`;
+        })
+        .join("\n");
+
+      const result = await deepSeekChat(
+        [
+          { role: "system", content: SYSTEM },
+          {
+            role: "user",
+            content: `Modifie la section « ${schema.label} » (${sectionType}) selon la demande du marchand.
+Champs modifiables (n'utilise QUE ces clés, avec le bon type) :
+${editableFields}
+
+Réglages actuels (JSON) :
+${body.sectionData ?? "{}"}
+
+Demande du marchand : ${body.prompt}
+Réponds en JSON : {"settings":{...}} avec uniquement les clés à modifier (les autres restent inchangées).`,
+          },
+        ],
+        { maxTokens: 900, temperature: 0.5 },
+      );
+      const json = parseAiJson(result.content);
+      const settings = sanitizeSectionSettings(json?.settings ?? json, sectionType);
+      if (Object.keys(settings).length === 0) {
+        return NextResponse.json({ error: "ai_invalid_response" }, { status: 502 });
+      }
+      return NextResponse.json({ data: { settings } });
     }
 
     if (body.action === "section") {

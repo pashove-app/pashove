@@ -180,20 +180,46 @@ export function AppsPanel({
  *  Code (JSON, CSS, contrôle qualité)
  * ------------------------------------------------------------------ */
 
+type AssetRow = {
+  id: string;
+  filename: string;
+  content: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+};
+
+const ASSET_TYPES = [
+  { value: "text/css", label: "CSS" },
+  { value: "text/javascript", label: "JavaScript" },
+  { value: "text/html", label: "HTML" },
+  { value: "application/liquid", label: "Liquid" },
+  { value: "application/json", label: "JSON" },
+  { value: "text/plain", label: "Texte" },
+] as const;
+
 export function CodePanel({
+  themeId,
   document,
   onApplyDocument,
   onApplyCustomCss,
   onDownload,
   onSelectLocation,
 }: {
+  themeId: string;
   document: ThemeDocument;
   onApplyDocument: (document: ThemeDocument) => void;
   onApplyCustomCss: (css: string) => void;
   onDownload: () => void;
   onSelectLocation: (location: SectionLocation) => void;
 }) {
-  const [tab, setTab] = useState<"json" | "css" | "check">("json");
+  const [tab, setTab] = useState<"json" | "css" | "files" | "check">("json");
+  const [assets, setAssets] = useState<AssetRow[] | null>(null);
+  const [assetId, setAssetId] = useState<string | null>(null);
+  const [assetName, setAssetName] = useState("assets/custom.css");
+  const [assetType, setAssetType] = useState<string>("text/css");
+  const [assetContent, setAssetContent] = useState("");
+  const [assetBusy, setAssetBusy] = useState(false);
   const [jsonDraft, setJsonDraft] = useState(() => JSON.stringify(document, null, 2));
   const [cssDraft, setCssDraft] = useState(document.settings.customCss ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -237,6 +263,94 @@ export function CodePanel({
     setError(null);
   };
 
+  const loadAssets = async () => {
+    setError(null);
+    try {
+      const response = await fetch(`/api/themes/${themeId}/assets`);
+      if (!response.ok) throw new Error("assets_failed");
+      const payload = (await response.json()) as { data?: AssetRow[] };
+      setAssets(payload.data ?? []);
+    } catch {
+      setError("Impossible de charger les fichiers du thème.");
+      setAssets([]);
+    }
+  };
+
+  const openAsset = (asset: AssetRow) => {
+    setAssetId(asset.id);
+    setAssetName(asset.filename);
+    setAssetType(asset.contentType);
+    setAssetContent(asset.content);
+    setNotice(null);
+    setError(null);
+  };
+
+  const newAsset = () => {
+    setAssetId(null);
+    setAssetName("assets/custom.css");
+    setAssetType("text/css");
+    setAssetContent("");
+    setNotice(null);
+    setError(null);
+  };
+
+  const saveAsset = async () => {
+    const filename = assetName.trim();
+    if (!filename) {
+      setError("Donne un nom au fichier (ex. assets/custom.css).");
+      return;
+    }
+    setAssetBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/themes/${themeId}/assets`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ filename, content: assetContent, contentType: assetType }),
+      });
+      const payload = (await response.json()) as { data?: AssetRow; message?: string };
+      if (!response.ok || !payload.data) {
+        throw new Error(payload.message ?? "Impossible d’enregistrer le fichier.");
+      }
+      const saved = payload.data;
+      setAssets((list) => {
+        const current = list ?? [];
+        const exists = current.some((entry) => entry.id === saved.id);
+        return exists
+          ? current.map((entry) => (entry.id === saved.id ? saved : entry))
+          : [...current, saved].sort((a, b) => a.filename.localeCompare(b.filename));
+      });
+      setAssetId(saved.id);
+      setAssetName(saved.filename);
+      setNotice("Fichier enregistré.");
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Impossible d’enregistrer le fichier.",
+      );
+    } finally {
+      setAssetBusy(false);
+    }
+  };
+
+  const deleteAsset = async (id: string) => {
+    setAssetBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/themes/${themeId}/assets/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("delete_failed");
+      setAssets((list) => (list ?? []).filter((entry) => entry.id !== id));
+      if (assetId === id) newAsset();
+      setNotice("Fichier supprimé.");
+    } catch {
+      setError("Impossible de supprimer le fichier.");
+    } finally {
+      setAssetBusy(false);
+    }
+  };
+
   const iconFor = (level: ThemeCheckIssue["level"]) =>
     level === "error" ? "warning" : level === "warning" ? "warning" : "check";
 
@@ -255,22 +369,24 @@ export function CodePanel({
       <div className="flex shrink-0 gap-1 border-b border-border p-2">
         {(
           [
-            ["json", "Document JSON"],
+            ["json", "JSON"],
             ["css", "CSS"],
-            ["check", `Contrôle ${summary.errors + summary.warnings > 0 ? `(${summary.errors + summary.warnings})` : "✓"}`],
+            ["files", "Fichiers"],
+            ["check", `Contrôle${summary.errors + summary.warnings > 0 ? ` (${summary.errors + summary.warnings})` : " ✓"}`],
           ] as const
         ).map(([key, label]) => (
           <button
             key={key}
             type="button"
             className={cn(
-              "h-8 flex-1 rounded-lg text-[0.7rem] font-semibold",
+              "h-8 flex-1 rounded-lg px-1 text-[0.66rem] font-semibold",
               tab === key ? "bg-hairline text-fg" : "text-subtle hover:text-fg",
             )}
             onClick={() => {
               setTab(key);
               setNotice(null);
               setError(null);
+              if (key === "files" && assets === null) void loadAssets();
             }}
           >
             {label}
@@ -359,6 +475,137 @@ export function CodePanel({
           </div>
         ) : null}
 
+        {tab === "files" ? (
+          <div className="grid gap-3">
+            <p className="text-[0.68rem] leading-relaxed text-subtle">
+              Fichiers techniques conservés avec le thème (CSS, JavaScript, HTML, Liquid, JSON).
+              Idéal pour les développeurs et les intégrations personnalisées.
+            </p>
+            {assets === null ? (
+              <p className="py-4 text-center text-[0.72rem] text-faint">Chargement…</p>
+            ) : (
+              <div className="grid gap-1">
+                <div className="flex items-center justify-between">
+                  <p className="text-[0.62rem] font-bold uppercase tracking-[0.12em] text-faint">
+                    Fichiers ({assets.length})
+                  </p>
+                  <button
+                    type="button"
+                    className="flex h-7 items-center gap-1 rounded-lg border border-border px-2 text-[0.66rem] font-semibold text-fg hover:border-brand-500"
+                    onClick={newAsset}
+                  >
+                    <Icon path={icons.plus} className="h-3 w-3" /> Nouveau
+                  </button>
+                </div>
+                {assets.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-border p-3 text-[0.7rem] text-faint">
+                    Aucun fichier. Crée par exemple <code>assets/custom.css</code>.
+                  </p>
+                ) : (
+                  assets.map((asset) => (
+                    <div
+                      key={asset.id}
+                      className={cn(
+                        "flex items-center gap-1 rounded-lg border",
+                        assetId === asset.id
+                          ? "border-brand-500 bg-brand-500/10"
+                          : "border-border",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left"
+                        onClick={() => openAsset(asset)}
+                      >
+                        <Icon path={icons.file} className="h-3.5 w-3.5 shrink-0 text-faint" />
+                        <span className="min-w-0 flex-1 truncate font-mono text-[0.68rem] text-fg">
+                          {asset.filename}
+                        </span>
+                        <span className="shrink-0 text-[0.58rem] text-faint">
+                          {asset.size} o
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Supprimer ${asset.filename}`}
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-red-500/10 hover:text-red-400"
+                        onClick={() => void deleteAsset(asset.id)}
+                      >
+                        <Icon path={icons.trash} className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            <div className="grid gap-2 rounded-xl border border-border bg-bg-soft/50 p-3">
+              <div className="grid grid-cols-[1fr_auto] gap-1.5">
+                <input
+                  className="h-8 w-full rounded-lg border border-border bg-bg-soft px-2.5 font-mono text-[0.7rem] text-fg outline-none focus:border-brand-500"
+                  placeholder="assets/custom.css"
+                  value={assetName}
+                  onChange={(event) => {
+                    setAssetName(event.target.value);
+                    setNotice(null);
+                  }}
+                />
+                <select
+                  className="h-8 rounded-lg border border-border bg-bg-soft px-2 text-[0.68rem] text-fg outline-none focus:border-brand-500"
+                  value={assetType}
+                  onChange={(event) => setAssetType(event.target.value)}
+                >
+                  {ASSET_TYPES.map((entry) => (
+                    <option key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                spellCheck={false}
+                className="min-h-[180px] w-full resize-y rounded-lg border border-border bg-bg-soft p-2.5 font-mono text-[0.68rem] leading-relaxed text-fg outline-none focus:border-brand-500"
+                placeholder="/* Contenu du fichier */"
+                value={assetContent}
+                onChange={(event) => setAssetContent(event.target.value)}
+              />
+              {error ? (
+                <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[0.7rem] text-red-400">
+                  {error}
+                </p>
+              ) : null}
+              {notice ? (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[0.7rem] text-emerald-400">
+                  {notice}
+                </p>
+              ) : null}
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={assetBusy || !assetName.trim()}
+                  className="h-8 flex-1 rounded-lg bg-brand-500 text-[0.7rem] font-semibold text-white disabled:opacity-40"
+                  onClick={() => void saveAsset()}
+                >
+                  {assetBusy ? "Enregistrement…" : "Enregistrer le fichier"}
+                </button>
+                {assetId ? (
+                  <button
+                    type="button"
+                    disabled={assetBusy}
+                    className="h-8 rounded-lg border border-red-500/25 px-2.5 text-[0.68rem] font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+                    onClick={() => {
+                      const target = assets?.find((entry) => entry.id === assetId);
+                      if (target) void deleteAsset(target.id);
+                    }}
+                  >
+                    Supprimer
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {tab === "check" ? (
           <div className="grid gap-3">
             <div className="grid grid-cols-3 gap-2">
@@ -427,7 +674,10 @@ export function CodePanel({
  *  PASHOVE AI
  * ------------------------------------------------------------------ */
 
-type AiMode = "text" | "block" | "section" | "suggest";
+type AiMode = "text" | "block" | "section" | "modify" | "suggest";
+
+const MOBILE_PROMPT =
+  "Adapte cette section pour un affichage mobile impeccable : passe les grilles en 1 colonne (columnsMobile = 1), réduis les marges et paddings excessifs, ajuste la taille des titres si nécessaire, sans toucher au contenu ni aux images.";
 
 const EXAMPLES: Record<AiMode, string[]> = {
   text: [
@@ -445,6 +695,11 @@ const EXAMPLES: Record<AiMode, string[]> = {
     "Une bannière avec titre, texte et bouton",
     "Une newsletter simple et élégante",
   ],
+  modify: [
+    "Rends le titre plus accrocheur et le sous-titre plus court",
+    "Passe l’alignement du texte au centre et ajoute plus d’espace",
+    "Rends la section plus compacte pour mobile",
+  ],
   suggest: [
     "Comment améliorer ma page d’accueil ?",
     "Quelle section ajouter pour rassurer les clients ?",
@@ -452,22 +707,36 @@ const EXAMPLES: Record<AiMode, string[]> = {
   ],
 };
 
+function scalarSettings(settings: Record<string, unknown>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      out[key] = typeof value === "string" ? value.slice(0, 600) : value;
+    }
+  }
+  return out;
+}
+
 export function AiPanel({
   themeId,
   template,
   targetSection,
+  modifySection,
   textTarget,
   onApplyText,
   onApplyBlocks,
   onApplySection,
+  onApplySectionModify,
 }: {
   themeId: string;
   template: ThemeTemplate;
   targetSection: ThemeSectionInstance | null;
+  modifySection: ThemeSectionInstance | null;
   textTarget: { key: string; label: string; current: string } | null;
   onApplyText: (text: string) => void;
   onApplyBlocks: (blocks: AIGeneratedBlock[]) => void;
   onApplySection: (section: AIGeneratedSection) => void;
+  onApplySectionModify: (settings: Record<string, string | number | boolean>) => void;
 }) {
   const [mode, setMode] = useState<AiMode>("text");
   const [prompt, setPrompt] = useState("");
@@ -476,6 +745,10 @@ export function AiPanel({
   const [textResult, setTextResult] = useState<string | null>(null);
   const [blocksResult, setBlocksResult] = useState<AIGeneratedBlock[] | null>(null);
   const [sectionResult, setSectionResult] = useState<AIGeneratedSection | null>(null);
+  const [modifiedSettings, setModifiedSettings] = useState<Record<
+    string,
+    string | number | boolean
+  > | null>(null);
   const [suggestions, setSuggestions] = useState<string[] | null>(null);
 
   const blockSection = targetSection ?? template.sections.find((section) => {
@@ -495,6 +768,7 @@ export function AiPanel({
     setTextResult(null);
     setBlocksResult(null);
     setSectionResult(null);
+    setModifiedSettings(null);
     setSuggestions(null);
     try {
       const payload: Record<string, unknown> = {
@@ -510,6 +784,17 @@ export function AiPanel({
         payload.sectionType = blockSection.type;
       }
       if (mode === "section") payload.templateType = template.type;
+      if (mode === "modify") {
+        if (!modifySection) throw new Error("no_section");
+        payload.sectionType = modifySection.type;
+        payload.sectionData = JSON.stringify({
+          settings: scalarSettings(modifySection.settings),
+          blocks: modifySection.blocks.map((block) => ({
+            type: block.type,
+            settings: scalarSettings(block.settings),
+          })),
+        });
+      }
       if (mode === "suggest") {
         payload.pageSummary = `${template.name} (${templateLabel(template.type)}) : ${template.sections
           .map((section) => section.name || section.type)
@@ -525,6 +810,7 @@ export function AiPanel({
           text?: string;
           blocks?: AIGeneratedBlock[];
           section?: AIGeneratedSection;
+          settings?: Record<string, string | number | boolean>;
           suggestions?: string[];
         };
         message?: string;
@@ -533,6 +819,7 @@ export function AiPanel({
       if (mode === "text") setTextResult(body.data?.text ?? "");
       if (mode === "block") setBlocksResult(body.data?.blocks ?? []);
       if (mode === "section") setSectionResult(body.data?.section ?? null);
+      if (mode === "modify") setModifiedSettings(body.data?.settings ?? null);
       if (mode === "suggest") setSuggestions(body.data?.suggestions ?? []);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "ai_failed";
@@ -563,6 +850,7 @@ export function AiPanel({
             ["text", "Texte"],
             ["block", "Bloc"],
             ["section", "Section"],
+            ["modify", "Modifier"],
             ["suggest", "Idées"],
           ] as const
         ).map(([key, label]) => (
@@ -570,7 +858,7 @@ export function AiPanel({
             key={key}
             type="button"
             className={cn(
-              "h-8 flex-1 rounded-lg text-[0.7rem] font-semibold",
+              "h-8 flex-1 rounded-lg px-1 text-[0.64rem] font-semibold",
               mode === key ? "bg-hairline text-fg" : "text-subtle hover:text-fg",
             )}
             onClick={() => {
@@ -618,6 +906,24 @@ export function AiPanel({
             </div>
           ) : null}
 
+          {mode === "modify" ? (
+            <div className="rounded-xl border border-border bg-bg-soft/60 px-3 py-2 text-[0.68rem] leading-relaxed text-subtle">
+              {modifySection ? (
+                <>
+                  Section à modifier :{" "}
+                  <strong className="text-fg">
+                    {modifySection.name || getSectionSchema(modifySection.type)?.label}
+                  </strong>
+                  <span className="mt-0.5 block text-faint">
+                    Seuls les réglages de contenu, médias, mise en page et style sont modifiés.
+                  </span>
+                </>
+              ) : (
+                "Aucune section à modifier sur cette page."
+              )}
+            </div>
+          ) : null}
+
           <textarea
             className="min-h-20 w-full resize-y rounded-xl border border-border bg-bg-soft px-3 py-2.5 text-[0.76rem] leading-relaxed text-fg outline-none placeholder:text-faint focus:border-brand-500"
             placeholder={
@@ -642,6 +948,18 @@ export function AiPanel({
             ))}
           </div>
 
+          {mode === "modify" && modifySection ? (
+            <button
+              type="button"
+              disabled={loading}
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-brand-500/40 bg-brand-500/5 text-[0.72rem] font-semibold text-brand-300 hover:bg-brand-500/10 disabled:opacity-40"
+              onClick={() => void run(MOBILE_PROMPT)}
+            >
+              <Icon path={icons.phone} className="h-3.5 w-3.5" />
+              Adapter cette section pour mobile
+            </button>
+          ) : null}
+
           <button
             type="button"
             disabled={loading || (mode !== "suggest" && !prompt.trim())}
@@ -657,7 +975,9 @@ export function AiPanel({
                   ? "Générer les blocs"
                   : mode === "section"
                     ? "Générer la section"
-                    : "Obtenir des idées"}
+                    : mode === "modify"
+                      ? "Proposer les modifications"
+                      : "Obtenir des idées"}
           </button>
 
           {error ? (
@@ -761,6 +1081,49 @@ export function AiPanel({
               >
                 Ajouter à « {template.name} »
               </button>
+            </div>
+          ) : null}
+
+          {modifiedSettings !== null ? (
+            <div className="grid gap-2 rounded-xl border border-brand-500/30 bg-brand-500/5 p-3">
+              <p className="text-[0.62rem] font-bold uppercase tracking-[0.12em] text-brand-300">
+                Modifications proposées
+              </p>
+              {Object.keys(modifiedSettings).length === 0 ? (
+                <p className="text-[0.72rem] text-subtle">Aucune modification applicable.</p>
+              ) : (
+                Object.entries(modifiedSettings).map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[0.68rem]"
+                  >
+                    <span className="font-mono text-brand-300">{key}</span>
+                    <span className="mt-0.5 block break-words text-fg line-clamp-3">
+                      {String(value)}
+                    </span>
+                  </div>
+                ))
+              )}
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={!modifySection || Object.keys(modifiedSettings).length === 0}
+                  className="h-8 flex-1 rounded-lg bg-brand-500 text-[0.7rem] font-semibold text-white disabled:opacity-40"
+                  onClick={() => {
+                    onApplySectionModify(modifiedSettings);
+                    setModifiedSettings(null);
+                  }}
+                >
+                  Appliquer les modifications
+                </button>
+                <button
+                  type="button"
+                  className="h-8 rounded-lg border border-border px-2.5 text-[0.7rem] font-medium text-subtle hover:text-fg"
+                  onClick={() => setModifiedSettings(null)}
+                >
+                  Réinitialiser
+                </button>
+              </div>
             </div>
           ) : null}
 

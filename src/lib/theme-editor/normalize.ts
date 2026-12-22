@@ -16,6 +16,7 @@ export const MAX_SECTIONS_PER_TEMPLATE = 25;
 export const MAX_BLOCKS_PER_TEMPLATE = 1250;
 export const MAX_TEMPLATES = 24;
 export const MAX_BLOCKS_PER_SECTION = 40;
+export const MAX_BLOCK_DEPTH = 8;
 
 const MAX_TEXT = 4000;
 const MAX_LONG_TEXT = 20000;
@@ -279,16 +280,23 @@ export function normalizeSettings(value: unknown): ThemeSettings {
   };
 }
 
-function normalizeBlock(value: unknown, sectionType: string): ThemeBlockInstance | null {
+type BlockBudget = { remaining: number };
+
+function normalizeBlock(
+  value: unknown,
+  allowedTypes: string[],
+  depth: number,
+  budget: BlockBudget,
+): ThemeBlockInstance | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
   const type = asString(raw.type, 60);
   const schema = getBlockSchema(type);
-  const section = getSectionSchema(sectionType);
-  const allowed = section?.blocks?.allowed.includes(type) ?? false;
-  if (!schema || !allowed) return null;
+  if (!schema || !allowedTypes.includes(type)) return null;
+  if (depth > MAX_BLOCK_DEPTH || budget.remaining <= 0) return null;
+  budget.remaining -= 1;
 
-  return {
+  const block: ThemeBlockInstance = {
     id: asString(raw.id, 100) || `block-${Math.random().toString(36).slice(2, 8)}`,
     type,
     name: asString(raw.name, 80) || undefined,
@@ -299,6 +307,30 @@ function normalizeBlock(value: unknown, sectionType: string): ThemeBlockInstance
         : {},
     ),
   };
+
+  if (schema.children) {
+    const children: ThemeBlockInstance[] = [];
+    const limit = Math.min(schema.children.limit, budget.remaining);
+    if (Array.isArray(raw.children)) {
+      for (const entry of raw.children) {
+        if (children.length >= limit) break;
+        const child = normalizeBlock(entry, schema.children.allowed, depth + 1, budget);
+        if (child) children.push(child);
+      }
+    }
+    block.children = children;
+  }
+
+  return block;
+}
+
+export function countBlockTree(blocks: ThemeBlockInstance[]): number {
+  let total = 0;
+  for (const block of blocks) {
+    total += 1;
+    if (block.children?.length) total += countBlockTree(block.children);
+  }
+  return total;
 }
 
 function normalizeSection(value: unknown): ThemeSectionInstance | null {
@@ -309,9 +341,12 @@ function normalizeSection(value: unknown): ThemeSectionInstance | null {
   if (!schema) return null;
 
   const blocks: ThemeBlockInstance[] = [];
-  if (Array.isArray(raw.blocks)) {
+  const allowed = schema.blocks?.allowed ?? [];
+  const budget: BlockBudget = { remaining: MAX_BLOCKS_PER_SECTION };
+  if (Array.isArray(raw.blocks) && allowed.length > 0) {
     for (const entry of raw.blocks.slice(0, MAX_BLOCKS_PER_SECTION)) {
-      const block = normalizeBlock(entry, type);
+      if (budget.remaining <= 0) break;
+      const block = normalizeBlock(entry, allowed, 0, budget);
       if (block) blocks.push(block);
     }
   }
@@ -336,12 +371,11 @@ function normalizeSections(value: unknown, max: number): ThemeSectionInstance[] 
   let remainingBlocks = MAX_BLOCKS_PER_TEMPLATE;
 
   for (const entry of value.slice(0, max)) {
+    if (remainingBlocks <= 0) break;
     const section = normalizeSection(entry);
     if (!section) continue;
-    if (section.blocks.length > remainingBlocks) {
-      section.blocks = section.blocks.slice(0, Math.max(0, remainingBlocks));
-    }
-    remainingBlocks -= section.blocks.length;
+    const used = countBlockTree(section.blocks);
+    remainingBlocks -= used;
     out.push(section);
   }
 
@@ -398,7 +432,8 @@ export function normalizeDocument(value: unknown): ThemeDocument | null {
 export function countBlocks(document: ThemeDocument): number {
   return document.templates.reduce(
     (total, template) =>
-      total + template.sections.reduce((sum, section) => sum + section.blocks.length, 0),
+      total +
+      template.sections.reduce((sum, section) => sum + countBlockTree(section.blocks), 0),
     0,
   );
 }

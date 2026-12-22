@@ -102,7 +102,17 @@ export function ThemeDocumentRenderer({
   }, []);
 
   const device = flags.device ?? viewportDevice;
-  const renderFlags: ThemeRenderFlags = { ...flags, device };
+  // Marché actif : celui de l'aperçu s'il est fourni (« all » = tout afficher),
+  // sinon le pays de la boutique (ou International).
+  const KNOWN_MARKETS = ["ML", "SN", "CI", "GH", "FR", "INT"];
+  const fallbackMarket = KNOWN_MARKETS.includes(context.country)
+    ? context.country
+    : "INT";
+  const renderFlags: ThemeRenderFlags = {
+    ...flags,
+    device,
+    market: flags.market ?? fallbackMarket,
+  };
 
   // Sources dynamiques : les attributs réels (titre, prix, description…) sont
   // ajoutés aux cartes de méta-données, sans écraser les méta-champs réels.

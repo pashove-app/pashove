@@ -626,6 +626,115 @@ export const BLOCK_SCHEMAS: Record<string, BlockSchema> = {
     label: "Lien",
     fields: [text("label", "Libellé"), text("href", "Adresse")],
   },
+  heading: {
+    type: "heading",
+    label: "Titre",
+    fields: [
+      text("heading", "Titre", "content", { defaultValue: "Un titre clair" }),
+      select(
+        "level",
+        "Niveau de titre",
+        "content",
+        [
+          { value: "h1", label: "Titre principal (h1)" },
+          { value: "h2", label: "Titre de section (h2)" },
+          { value: "h3", label: "Sous-titre (h3)" },
+          { value: "h4", label: "Petit titre (h4)" },
+        ],
+        "h2",
+      ),
+      select(
+        "size",
+        "Taille",
+        "typography",
+        [
+          { value: "sm", label: "Petite" },
+          { value: "md", label: "Moyenne" },
+          { value: "lg", label: "Grande" },
+          { value: "xl", label: "Très grande" },
+        ],
+        "lg",
+      ),
+      select("align", "Alignement", "layout", ALIGN_OPTIONS, "left"),
+      color("textColor", "Couleur du texte", "colors", ""),
+    ],
+  },
+  text: {
+    type: "text",
+    label: "Texte",
+    fields: [
+      area("text", "Texte", "content", {
+        defaultValue: "Un texte court, clair et utile pour tes visiteurs.",
+      }),
+      select(
+        "size",
+        "Taille",
+        "typography",
+        [
+          { value: "sm", label: "Petite" },
+          { value: "md", label: "Normale" },
+          { value: "lg", label: "Grande" },
+        ],
+        "md",
+      ),
+      select("align", "Alignement", "layout", ALIGN_OPTIONS, "left"),
+      color("textColor", "Couleur du texte", "colors", ""),
+    ],
+  },
+  button: {
+    type: "button",
+    label: "Bouton",
+    fields: [
+      text("label", "Libellé", "content", { defaultValue: "Découvrir" }),
+      text("link", "Lien", "content", { placeholder: "/products ou https://…" }),
+      select(
+        "style",
+        "Style",
+        "layout",
+        [
+          { value: "primary", label: "Plein" },
+          { value: "secondary", label: "Contour" },
+        ],
+        "primary",
+      ),
+      select("align", "Alignement", "layout", ALIGN_OPTIONS, "left"),
+    ],
+  },
+  group: {
+    type: "group",
+    label: "Groupe",
+    fields: [
+      select(
+        "layout",
+        "Disposition",
+        "layout",
+        [
+          { value: "stack", label: "Empilé" },
+          { value: "row", label: "En ligne" },
+          { value: "grid2", label: "Grille 2 colonnes" },
+          { value: "grid3", label: "Grille 3 colonnes" },
+        ],
+        "stack",
+      ),
+      select("align", "Alignement", "layout", ALIGN_OPTIONS, "left"),
+      range("gap", "Espacement", "layout", 0, 48, 16, { unit: "px" }),
+      toggle("showDivider", "Afficher un séparateur au-dessus", "borders", false),
+      select("htmlTag", "Balise HTML", "advanced", [
+        { value: "div", label: "div" },
+        { value: "section", label: "section" },
+        { value: "article", label: "article" },
+        { value: "aside", label: "aside" },
+        { value: "nav", label: "nav" },
+      ], "div"),
+      text("cssClass", "Classe(s) CSS", "advanced"),
+    ],
+    children: {
+      allowed: ["heading", "text", "button", "image", "group"],
+      limit: 8,
+      name: "Contenus",
+      addLabel: "Ajouter un contenu",
+    },
+  },
 };
 
 /* ------------------------------------------------------------------ *
@@ -892,6 +1001,36 @@ export const SECTION_SCHEMAS: SectionSchema[] = [
       area("text", "Texte", "content", { placeholder: "Écris ton contenu…" }),
       ...buttonFields,
     ],
+  }),
+  section({
+    type: "blocks",
+    label: "Blocs libres",
+    description: "Titres, textes, boutons, images et groupes imbriqués.",
+    icon: "layers",
+    category: "content",
+    fields: [
+      ...headingFields(),
+      area("text", "Texte d’introduction"),
+      select(
+        "blocksLayout",
+        "Disposition des blocs",
+        "layout",
+        [
+          { value: "stack", label: "Empilé" },
+          { value: "row", label: "En ligne" },
+          { value: "grid2", label: "Grille 2 colonnes" },
+          { value: "grid3", label: "Grille 3 colonnes" },
+        ],
+        "stack",
+      ),
+      range("blocksGap", "Espacement entre blocs", "layout", 0, 64, 16, { unit: "px" }),
+    ],
+    blocks: {
+      allowed: ["heading", "text", "button", "image", "group"],
+      limit: 30,
+      name: "Blocs",
+      addLabel: "Ajouter un bloc",
+    },
   }),
   section({
     type: "multicolumn",

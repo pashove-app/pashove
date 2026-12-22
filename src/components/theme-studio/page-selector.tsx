@@ -57,6 +57,7 @@ export function PageSelector({
   onRenameTemplate,
   onDuplicateTemplate,
   onDeleteTemplate,
+  onEditResource,
   onClose,
 }: {
   templates: ThemeTemplate[];
@@ -74,6 +75,7 @@ export function PageSelector({
   onRenameTemplate: (templateId: string) => void;
   onDuplicateTemplate: (templateId: string) => void;
   onDeleteTemplate: (templateId: string) => void;
+  onEditResource?: (type: ResourceType, id: string) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -181,21 +183,36 @@ export function PageSelector({
                 .map((entry) => {
                   const category = CATEGORIES.find((c) => c.resource === type)!;
                   return (
-                    <button
-                      key={`${type}:${entry.id}`}
-                      type="button"
-                      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[0.78rem] text-subtle hover:bg-hairline hover:text-fg"
-                      onClick={() => {
-                        onPreviewResource(type, entry.id);
-                        setView(type);
-                        setQuery("");
-                        onClose();
-                      }}
-                    >
-                      <Icon path={icons[category.icon]} className="h-3.5 w-3.5 text-faint" />
-                      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                      <span className="text-[0.62rem] text-faint">{category.label}</span>
-                    </button>
+                    <div key={`${type}:${entry.id}`} className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[0.78rem] text-subtle hover:bg-hairline hover:text-fg"
+                        onClick={() => {
+                          onPreviewResource(type, entry.id);
+                          setView(type);
+                          setQuery("");
+                          onClose();
+                        }}
+                      >
+                        <Icon path={icons[category.icon]} className="h-3.5 w-3.5 text-faint" />
+                        <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                        <span className="text-[0.62rem] text-faint">{category.label}</span>
+                      </button>
+                      {onEditResource ? (
+                        <button
+                          type="button"
+                          aria-label={`Modifier ${entry.label}`}
+                          title="Modifier"
+                          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-hairline hover:text-fg"
+                          onClick={() => {
+                            onEditResource(type, entry.id);
+                            onClose();
+                          }}
+                        >
+                          <Icon path={icons.pencil} className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
                   );
                 }),
             )}
@@ -338,28 +355,43 @@ export function PageSelector({
                 {resourcesFor(categoryForView.resource)
                   .slice(0, 60)
                   .map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className={cn(
-                        "flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[0.76rem]",
-                        entry.id === selectedResourceId
-                          ? "bg-brand-500/12 font-semibold text-fg"
-                          : "text-subtle hover:bg-hairline hover:text-fg",
-                      )}
-                      onClick={() => {
-                        onPreviewResource(categoryForView.resource!, entry.id);
-                        onClose();
-                      }}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                      {entry.hint ? (
-                        <span className="shrink-0 text-[0.62rem] text-faint">{entry.hint}</span>
+                    <div key={entry.id} className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        className={cn(
+                          "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[0.76rem]",
+                          entry.id === selectedResourceId
+                            ? "bg-brand-500/12 font-semibold text-fg"
+                            : "text-subtle hover:bg-hairline hover:text-fg",
+                        )}
+                        onClick={() => {
+                          onPreviewResource(categoryForView.resource!, entry.id);
+                          onClose();
+                        }}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                        {entry.hint ? (
+                          <span className="shrink-0 text-[0.62rem] text-faint">{entry.hint}</span>
+                        ) : null}
+                        {entry.id === selectedResourceId ? (
+                          <Icon path={icons.check} className="h-3.5 w-3.5 text-brand-400" />
+                        ) : null}
+                      </button>
+                      {onEditResource ? (
+                        <button
+                          type="button"
+                          aria-label={`Modifier ${entry.label}`}
+                          title="Modifier"
+                          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-hairline hover:text-fg"
+                          onClick={() => {
+                            onEditResource(categoryForView.resource!, entry.id);
+                            onClose();
+                          }}
+                        >
+                          <Icon path={icons.pencil} className="h-3.5 w-3.5" />
+                        </button>
                       ) : null}
-                      {entry.id === selectedResourceId ? (
-                        <Icon path={icons.check} className="h-3.5 w-3.5 text-brand-400" />
-                      ) : null}
-                    </button>
+                    </div>
                   ))}
                 {resourcesFor(categoryForView.resource).length === 0 ? (
                   <p className="px-2.5 py-2 text-[0.7rem] text-faint">

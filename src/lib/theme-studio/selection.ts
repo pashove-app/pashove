@@ -83,6 +83,35 @@ export function findSection(
   );
 }
 
+export type BlockTreeHit = {
+  block: ThemeBlockInstance;
+  siblings: ThemeBlockInstance[];
+  index: number;
+  parentId?: string;
+  /** Profondeur du bloc (1 = racine de la section). */
+  depth: number;
+};
+
+/** Retrouve un bloc, à n'importe quel niveau d'imbrication. */
+export function findBlockInTree(
+  blocks: ThemeBlockInstance[],
+  blockId: string,
+  parentId?: string,
+  depth = 1,
+): BlockTreeHit | null {
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
+    if (block.id === blockId) {
+      return { block, siblings: blocks, index, parentId, depth };
+    }
+    if (block.children?.length) {
+      const nested = findBlockInTree(block.children, blockId, block.id, depth + 1);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
 export function findBlock(
   document: ThemeDocument,
   location: Pick<SectionLocation, "area" | "templateId" | "sectionId">,
@@ -90,8 +119,8 @@ export function findBlock(
 ): { section: ThemeSectionInstance; block: ThemeBlockInstance } | null {
   const section = findSection(document, location);
   if (!section) return null;
-  const block = section.blocks.find((entry) => entry.id === blockId);
-  return block ? { section, block } : null;
+  const hit = findBlockInTree(section.blocks, blockId);
+  return hit ? { section, block: hit.block } : null;
 }
 
 export function selectionLocation(
