@@ -93,6 +93,11 @@ async function openStudio(page: Page) {
   });
 }
 
+async function closeDropdown(page: Page) {
+  const backdrop = page.locator('button[aria-label="Fermer"]').first();
+  if (await backdrop.isVisible().catch(() => false)) await backdrop.click();
+}
+
 test.describe("éditeur de thèmes V4 « Studio »", () => {
   test.setTimeout(150_000);
 
@@ -117,6 +122,13 @@ test.describe("éditeur de thèmes V4 « Studio »", () => {
 
     await page.screenshot({ path: testInfo.outputPath("studio-desktop.png"), fullPage: false });
 
+    // L'éditeur V4 est ouvert sur un thème existant : rail, structure et barre.
+    await expect(page.getByRole("button", { name: "Structure", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Paramètres du thème", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Code", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "PASHOVE AI", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Publier|Mettre en ligne/ }).first()).toBeVisible();
+
     const heading = `Bienvenue Studio ${Date.now()}`;
 
     // Ajoute une section au modèle courant via le « + » entre sections dans l'aperçu.
@@ -132,6 +144,65 @@ test.describe("éditeur de thèmes V4 « Studio »", () => {
 
     // L'aperçu se met à jour en direct.
     await expect(page.getByText(heading).first()).toBeVisible();
+
+    // Blocs imbriqués : section « Blocs libres » → Groupe → Titre.
+    await page.getByRole("button", { name: "Ajouter une section ici" }).last().click();
+    const library2 = page.getByRole("dialog", { name: "Ajouter une section" });
+    await expect(library2).toBeVisible();
+    await library2.getByRole("button", { name: /Blocs libres/i }).first().click();
+    await expect(page.getByRole("button", { name: "Ajouter", exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+    const blockLibrary = page.getByRole("dialog", { name: "Ajouter un bloc" });
+    await expect(blockLibrary).toBeVisible();
+    await blockLibrary.getByRole("button", { name: "Groupe", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Ajouter", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+    const blockLibrary2 = page.getByRole("dialog", { name: "Ajouter un bloc" });
+    await expect(blockLibrary2).toBeVisible();
+    await blockLibrary2.getByRole("button", { name: "Titre", exact: true }).click();
+    const nestedHeading = `Titre imbriqué E2E ${Date.now()}`;
+    const nestedField = page.locator('[data-field-key="heading"] input').first();
+    await expect(nestedField).toBeVisible({ timeout: 10_000 });
+    await nestedField.fill(nestedHeading);
+    await expect(page.getByText(nestedHeading).first()).toBeVisible();
+
+    // Paramètres du thème, Code (onglet Fichiers) et PASHOVE AI sont accessibles.
+    await page.getByRole("button", { name: "Paramètres du thème", exact: true }).click();
+    await expect(page.getByText("Apparence de la boutique")).toBeVisible();
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await expect(page.getByText("Code du thème")).toBeVisible();
+    await page.getByRole("button", { name: "Fichiers", exact: false }).click();
+    await expect(page.getByText(/Fichiers techniques conservés/)).toBeVisible();
+    await page.getByRole("button", { name: "PASHOVE AI", exact: true }).click();
+    await expect(page.getByText("Assistant de création")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Modifier", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Structure", exact: true }).click();
+
+    // Marché : le sélecteur liste les marchés personnalisables.
+    await page.getByRole("button", { name: /Boutique par défaut/ }).first().click();
+    await expect(page.getByText("Marchés personnalisables")).toBeVisible();
+    await closeDropdown(page);
+
+    // Sélecteur de pages : catégories, modèles et édition des ressources.
+    const pageButton = page
+      .locator('header button[aria-expanded]')
+      .filter({ hasText: /Page d|Produit|Collection|Accueil/ })
+      .first();
+    await pageButton.click().catch(() => {});
+    const pageSearch = page.getByPlaceholder("Rechercher dans la boutique en ligne");
+    if (await pageSearch.isVisible().catch(() => false)) {
+      await expect(page.getByRole("button", { name: "Produits", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Produits", exact: true }).click();
+      await expect(page.getByText("Modèles")).toBeVisible();
+      await expect(page.getByText("Aperçu avec un produit")).toBeVisible();
+      const editButtons = page.getByRole("button", { name: /^Modifier / });
+      if ((await editButtons.count()) > 0) {
+        await expect(editButtons.first()).toBeVisible();
+      }
+      await closeDropdown(page);
+    }
 
     // Enregistre une version.
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -196,6 +267,7 @@ test.describe("éditeur de thèmes V4 « Studio »", () => {
 
       await page.goto(`/fr/store/${storeSlug}`);
       await expect(page.getByText(heading).first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText(nestedHeading).first()).toBeVisible({ timeout: 20_000 });
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(1200);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

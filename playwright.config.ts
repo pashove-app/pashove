@@ -1,4 +1,9 @@
+import { loadEnvConfig } from "@next/env";
 import { defineConfig, devices } from "@playwright/test";
+
+// Charge .env.local (ignoré par git) pour récupérer E2E_EMAIL, E2E_PASSWORD,
+// E2E_STORE_SLUG… sans jamais les mettre dans le code.
+loadEnvConfig(process.cwd());
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 
